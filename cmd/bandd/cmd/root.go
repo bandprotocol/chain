@@ -223,7 +223,7 @@ func initRootCmd(
 }
 
 func addModuleInitFlags(startCmd *cobra.Command) {
-	crisis.AddModuleInitFlags(startCmd)
+	crisis.AddModuleInitFlags(startCmd) //nolint:staticcheck // SA1019
 	oracle.AddModuleInitFlags(startCmd)
 }
 
@@ -233,7 +233,7 @@ func genesisCommand(
 	basicManager module.BasicManager,
 	cmds ...*cobra.Command,
 ) *cobra.Command {
-	cmd := genutilcli.GenesisCoreCommand(txConfig, basicManager, band.DefaultNodeHome)
+	cmd := genutilcli.GenesisCoreCommand(txConfig, basicManager, band.DefaultNodeHome) //nolint:staticcheck // SA1019
 
 	for _, subCmd := range cmds {
 		cmd.AddCommand(subCmd)

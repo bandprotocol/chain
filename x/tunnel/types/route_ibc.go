@@ -53,5 +53,5 @@ func NewTunnelPricesPacketData(
 
 // GetBytes is a helper for serialising
 func (p TunnelPricesPacketData) GetBytes() []byte {
-	return sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&p))
+	return sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&p)) //nolint:staticcheck // SA1019
 }
