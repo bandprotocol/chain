@@ -76,6 +76,10 @@ func preUpgradeChecks(s *UpgradeTestSuite) {
 func postUpgradeChecks(s *UpgradeTestSuite) {
 	// check the subspaces
 	for _, subspace := range s.app.ParamsKeeper.GetSubspaces() {
+		// x/mint dropped its legacy param key table in cosmos-sdk v0.53
+		if subspace.Name() == "mint" {
+			continue
+		}
 		s.Require().True(subspace.HasKeyTable())
 	}
 
