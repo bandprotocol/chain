@@ -12,7 +12,7 @@ backend bandsv {
 
 backend hasura {
   .host = "graphql-engine";
-  .port = "5433";
+  .port = "8080";
 }
 
 backend faucet {
@@ -38,6 +38,9 @@ sub vcl_recv {
     set req.url = regsub(req.url, "^/faucet/", "/");
     set req.backend_hint = faucet;
   } else {
+    if (req.url !~ "^/v1/graphql(\?.*)?$") {
+      return (synth(404));
+    }
     set req.backend_hint = hasura;
     if (req.http.upgrade ~ "(?i)websocket") {
       return (pipe);
