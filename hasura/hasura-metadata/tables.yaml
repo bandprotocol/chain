@@ -1244,6 +1244,13 @@
 - table:
     name: tracking
     schema: public
+  select_permissions:
+    - role: anonymous
+      permission:
+        columns:
+          - chain_id
+        filter: {}
+        limit: 1000
 - table:
     name: transactions
     schema: public
