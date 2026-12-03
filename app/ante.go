@@ -91,7 +91,7 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 		ante.NewSetUpContextDecorator(), // outermost AnteDecorator. SetUpContext must be called first(),
 		ante.NewExtensionOptionsDecorator(options.ExtensionOptionChecker),
 		ante.NewValidateBasicDecorator(),
-		ante.NewTxTimeoutHeightDecorator(),
+		NewCheckTxTimeoutHeightDecorator(ante.NewTxTimeoutHeightDecorator()),
 		ante.NewValidateMemoDecorator(options.AccountKeeper),
 		ante.NewConsumeGasForTxSizeDecorator(options.AccountKeeper),
 		NewIgnoreDecorator(
@@ -157,4 +157,33 @@ func (ig IgnoreDecorator) AnteHandle(
 	}
 
 	return ig.decorator.AnteHandle(ctx, tx, simulate, next)
+}
+
+// CheckTxTimeoutHeightDecorator rejects transactions during CheckTx and ReCheckTx
+// whose timeout_height is already <= the last committed block height, since the
+// earliest block they can be included in is BlockHeight + 1. FinalizeBlock and
+// Simulate delegate directly to the standard SDK decorator unchanged.
+type CheckTxTimeoutHeightDecorator struct {
+	inner sdk.AnteDecorator
+}
+
+func NewCheckTxTimeoutHeightDecorator(inner sdk.AnteDecorator) CheckTxTimeoutHeightDecorator {
+	return CheckTxTimeoutHeightDecorator{inner: inner}
+}
+
+func (d CheckTxTimeoutHeightDecorator) AnteHandle(
+	ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler,
+) (sdk.Context, error) {
+	if !simulate && (ctx.IsCheckTx() || ctx.IsReCheckTx()) {
+		if timeoutTx, ok := tx.(ante.TxWithTimeoutHeight); ok {
+			if th := timeoutTx.GetTimeoutHeight(); th > 0 && th <= uint64(ctx.BlockHeight()) {
+				return ctx, sdkerrors.ErrTxTimeoutHeight.Wrapf(
+					"block height: %d, timeout height: %d",
+					ctx.BlockHeight(),
+					th,
+				)
+			}
+		}
+	}
+	return d.inner.AnteHandle(ctx, tx, simulate, next)
 }
