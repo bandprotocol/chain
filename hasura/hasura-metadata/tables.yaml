@@ -1247,10 +1247,10 @@
   select_permissions:
     - role: anonymous
       permission:
-        columns: '*'
+        columns:
+          - chain_id
         filter: {}
         limit: 1000
-        allow_aggregations: true
 - table:
     name: transactions
     schema: public
