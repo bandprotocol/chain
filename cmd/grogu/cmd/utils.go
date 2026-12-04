@@ -7,10 +7,12 @@ import (
 	"github.com/cometbft/cometbft/rpc/client/http"
 )
 
+const defaultRPCTimeoutSeconds = 30
+
 func createClients(nodeURIs []string) ([]rpcclient.RemoteClient, func(), error) {
 	clients := make([]rpcclient.RemoteClient, 0, len(nodeURIs))
 	for _, uri := range nodeURIs {
-		httpClient, err := http.New(uri, "/websocket")
+		httpClient, err := http.NewWithTimeout(uri, "/websocket", defaultRPCTimeoutSeconds)
 		if err != nil {
 			continue
 		}

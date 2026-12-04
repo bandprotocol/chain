@@ -171,6 +171,10 @@ func (s *Signaller) updateBlockTime() bool {
 		s.logger.Error("[Signaller] failed to query latest block: %v", err)
 		return false
 	}
+	if resp == nil || resp.Timestamp == nil {
+		s.logger.Error("[Signaller] latest block status has nil timestamp")
+		return false
+	}
 
 	s.currentBlockTime = *resp.Timestamp
 

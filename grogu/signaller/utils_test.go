@@ -91,6 +91,15 @@ func TestCalculateAssignedTime(t *testing.T) {
 
 	result := calculateAssignedTime(valAddr, interval, timestamp, dpStart, dpOffset)
 	assert.Equal(t, int64(100002016), result.Unix())
+
+	// Zero dpOffset should not panic and should apply dpStart directly
+	zeroOffsetResult := calculateAssignedTime(valAddr, interval, timestamp, dpStart, 0)
+	assert.Equal(t, int64(100001800), zeroOffsetResult.Unix())
+}
+
+func TestIsDeviatedLargeUint64(t *testing.T) {
+	assert.True(t, isDeviated(100, 1, ^uint64(0)))
+	assert.True(t, isDeviated(100, ^uint64(0), 1))
 }
 
 func TestSliceToMap(t *testing.T) {

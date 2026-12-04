@@ -2,6 +2,8 @@ package yoda
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -101,6 +103,37 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 	}()
 	defer c.updatePendingGauge(int64(-len(reports)))
 
+	validReports := make([]ReportMsgWithKey, 0, len(reports))
+	for _, report := range reports {
+		if err := report.msg.ValidateBasic(); err != nil {
+			l.Error(":exploding_head: Failed to validate basic for rid %d with error: %s", c, report.msg.RequestID, err.Error())
+			continue
+		}
+		validReports = append(validReports, report)
+	}
+	if len(validReports) == 0 {
+		return
+	}
+
+	if submitReportBatch(c, l, keyIndex, validReports) == batchTxFailed && len(validReports) > 1 {
+		// If a multi-report batch failed with a tx-level nonzero code, retry each report
+		// individually so one invalid or expired request cannot poison healthy reports.
+		l.Info(":warning: Retrying %d reports individually after batch failure", len(validReports))
+		for _, single := range validReports {
+			submitReportBatch(c, l, keyIndex, []ReportMsgWithKey{single})
+		}
+	}
+}
+
+type batchResult int
+
+const (
+	batchSuccess batchResult = iota
+	batchTxFailed
+	batchBroadcastFailed
+)
+
+func submitReportBatch(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWithKey) batchResult {
 	// Summarize execute version
 	versionMap := make(map[string]bool)
 	msgs := make([]sdk.Msg, len(reports))
@@ -108,10 +141,6 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 	feeEstimations := make([]FeeEstimationData, len(reports))
 
 	for i, report := range reports {
-		if err := report.msg.ValidateBasic(); err != nil {
-			l.Error(":exploding_head: Failed to validate basic with error: %s", c, err.Error())
-			return
-		}
 		msgs[i] = report.msg
 		ids[i] = report.msg.RequestID
 		feeEstimations[i] = report.feeEstimationData
@@ -138,6 +167,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 	// We want to resend transaction only if tx returns Out of gas error.
 	for sendAttempt := uint64(1); sendAttempt <= c.maxTry; sendAttempt++ {
 		var txHash string
+		lastNonZeroCode := false
 		l.Info(":e-mail: Sending report transaction attempt: (%d/%d)", sendAttempt, c.maxTry)
 		for broadcastTry := uint64(1); broadcastTry <= c.maxTry; broadcastTry++ {
 			l.Info(":writing_hand: Try to sign and broadcast report transaction(%d/%d)", broadcastTry, c.maxTry)
@@ -145,6 +175,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 			if err != nil {
 				// Use info level because this error can happen and retry process can solve this error.
 				l.Info(":warning: %s", err.Error())
+				lastNonZeroCode = false
 				time.Sleep(c.rpcPollInterval)
 				continue
 			}
@@ -157,9 +188,11 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 					txResp.TxHash,
 					gasLimit,
 				)
+				lastNonZeroCode = false
 				continue
 			} else if txResp.Code != 0 {
 				l.Error(":exploding_head: Tx returned nonzero code %d with log: %s, tx hash: %s", c, txResp.Code, txResp.RawLog, txResp.TxHash)
+				lastNonZeroCode = true
 				continue
 			}
 			// Transaction passed CheckTx process and wait to include in block.
@@ -168,7 +201,10 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 		}
 		if txHash == "" {
 			l.Error(":exploding_head: Cannot try to broadcast more than %d try", c, c.maxTry)
-			return
+			if lastNonZeroCode {
+				return batchTxFailed
+			}
+			return batchBroadcastFailed
 		}
 		txFound := false
 	FindTx:
@@ -183,7 +219,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 			if txResp.Code == 0 {
 				l.Info(":smiling_face_with_sunglasses: Successfully broadcast tx with hash: %s", txHash)
 				c.updateSubmittedCount(int64(len(reports)))
-				return
+				return batchSuccess
 			}
 			if txResp.Codespace == sdkerrors.RootCodespace &&
 				txResp.Code == sdkerrors.ErrOutOfGas.ABCICode() {
@@ -194,7 +230,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 				break FindTx
 			} else {
 				l.Error(":exploding_head: Tx returned nonzero code %d with log: %s, tx hash: %s", c, txResp.Code, txResp.RawLog, txResp.TxHash)
-				return
+				return batchTxFailed
 			}
 		}
 		if !txFound {
@@ -203,10 +239,11 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 				c,
 				txHash,
 			)
-			return
+			return batchBroadcastFailed
 		}
 	}
 	l.Error(":anxious_face_with_sweat: Cannot send reports with adjusted gas: %d", c, gasLimit)
+	return batchBroadcastFailed
 }
 
 // GetExecutable fetches data source executable using the provided client.
@@ -229,12 +266,20 @@ func GetExecutable(c *Context, l *Logger, hash string) ([]byte, error) {
 			return nil, err
 		}
 		resValue = dr.Data
+		sum := sha256.Sum256(resValue)
+		actualHash := hex.EncodeToString(sum[:])
+		if actualHash != hash {
+			err := fmt.Errorf("data source hash mismatch: expected %s, got %s", hash, actualHash)
+			l.Error(":exploding_head: %s", c, err.Error())
+			return nil, err
+		}
 		c.fileCache.AddFile(resValue)
 	} else {
 		l.Debug(":card_file_box: Found data source hash: %s in cache file", hash)
 	}
 
-	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:32])
+	previewLen := min(len(resValue), 32)
+	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:previewLen])
 	return resValue, nil
 }
 
@@ -266,11 +311,42 @@ func GetRequest(c *Context, l *Logger, id types.RequestID) (types.Request, error
 	return r, nil
 }
 
+// GetMaxReportDataSize returns the on-chain MaxReportDataSize oracle param (cached for 1 minute),
+// falling back to DefaultMaxReportDataSize if unavailable.
+func GetMaxReportDataSize(c *Context, l *Logger) uint64 {
+	c.maxReportDataSizeMu.Lock()
+	if c.maxReportDataSize > 0 && time.Now().Before(c.maxReportDataSizeExp) {
+		size := c.maxReportDataSize
+		c.maxReportDataSizeMu.Unlock()
+		return size
+	}
+	c.maxReportDataSizeMu.Unlock()
+
+	if c.client != nil {
+		bz := c.encodingConfig.Codec.MustMarshal(&types.QueryParamsRequest{})
+		res, err := abciQuery(c, l, "/band.oracle.v1.Query/Params", bz)
+		if err == nil && res != nil && res.Response.Code == 0 {
+			var pr types.QueryParamsResponse
+			if err := c.encodingConfig.Codec.Unmarshal(res.Response.Value, &pr); err == nil && pr.Params.MaxReportDataSize > 0 {
+				c.maxReportDataSizeMu.Lock()
+				c.maxReportDataSize = pr.Params.MaxReportDataSize
+				c.maxReportDataSizeExp = time.Now().Add(time.Minute)
+				c.maxReportDataSizeMu.Unlock()
+				return pr.Params.MaxReportDataSize
+			}
+		}
+	}
+
+	return types.DefaultMaxReportDataSize
+}
+
 // abciQuery will try to query data from BandChain node maxTry time before give up and return error
 func abciQuery(c *Context, l *Logger, path string, data []byte) (*ctypes.ResultABCIQuery, error) {
 	var lastErr error
 	for try := 0; try < int(c.maxTry); try++ {
-		res, err := c.client.ABCIQuery(context.Background(), path, data)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		res, err := c.client.ABCIQuery(ctx, path, data)
+		cancel()
 		if err != nil {
 			l.Debug(":skull: Failed to query on %s request with error: %s", path, err.Error())
 			lastErr = err

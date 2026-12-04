@@ -1,6 +1,7 @@
 package yoda
 
 import (
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -47,7 +48,12 @@ type Context struct {
 	freeKeys           chan int64
 	keyRoundRobinIndex int64 // Must use in conjunction with sync/atomic
 
-	pendingRequests map[types.RequestID]bool
+	pendingRequestsMu sync.Mutex
+	pendingRequests   map[types.RequestID]bool
+
+	maxReportDataSizeMu  sync.Mutex
+	maxReportDataSize    uint64
+	maxReportDataSizeExp time.Time
 
 	metricsEnabled bool
 	handlingGauge  int64
@@ -84,4 +90,22 @@ func (c *Context) updateSubmittedCount(amount int64) {
 	if c.metricsEnabled {
 		atomic.AddInt64(&c.submittedCount, amount)
 	}
+}
+
+func (c *Context) isPendingRequest(id types.RequestID) bool {
+	c.pendingRequestsMu.Lock()
+	defer c.pendingRequestsMu.Unlock()
+	return c.pendingRequests[id]
+}
+
+func (c *Context) setPendingRequest(id types.RequestID) {
+	c.pendingRequestsMu.Lock()
+	defer c.pendingRequestsMu.Unlock()
+	c.pendingRequests[id] = true
+}
+
+func (c *Context) deletePendingRequest(id types.RequestID) {
+	c.pendingRequestsMu.Lock()
+	defer c.pendingRequestsMu.Unlock()
+	delete(c.pendingRequests, id)
 }

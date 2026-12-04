@@ -3,6 +3,7 @@ package yoda
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
 
@@ -60,16 +61,28 @@ func runImpl(c *Context, l *Logger) error {
 	bz := c.encodingConfig.Codec.MustMarshal(&types.QueryPendingRequestsRequest{
 		ValidatorAddress: c.validator.String(),
 	})
-	resBz, err := c.client.ABCIQuery(context.Background(), "/band.oracle.v1.Query/PendingRequests", bz)
+	pendingCtx, pendingCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	resBz, err := c.client.ABCIQuery(pendingCtx, "/band.oracle.v1.Query/PendingRequests", bz)
+	pendingCancel()
 	if err != nil {
 		l.Error(":exploding_head: Failed to get pending requests with error: %s", c, err.Error())
+		return fmt.Errorf("failed to query pending requests: %w", err)
 	}
+	if resBz == nil {
+		return errors.New("failed to query pending requests: empty ABCI response")
+	}
+	if resBz.Response.Code != 0 {
+		return fmt.Errorf("failed to query pending requests: code %d: %s", resBz.Response.Code, resBz.Response.Log)
+	}
+
 	pendingRequests := types.QueryPendingRequestsResponse{}
-	c.encodingConfig.Codec.MustUnmarshal(resBz.Response.Value, &pendingRequests)
+	if err := c.encodingConfig.Codec.Unmarshal(resBz.Response.Value, &pendingRequests); err != nil {
+		return fmt.Errorf("failed to unmarshal pending requests: %w", err)
+	}
 
 	l.Info(":mag: Found %d pending requests", len(pendingRequests.RequestIDs))
 	for _, id := range pendingRequests.RequestIDs {
-		c.pendingRequests[types.RequestID(id)] = true
+		c.setPendingRequest(types.RequestID(id))
 		go handleRequest(c, l, types.RequestID(id))
 	}
 
@@ -140,7 +153,7 @@ func runCmd(c *Context) *cobra.Command {
 				return err
 			}
 			l.Info(":star: Creating HTTP client with node URI: %s", cfg.NodeURI)
-			c.client, err = httpclient.New(cfg.NodeURI, "/websocket")
+			c.client, err = httpclient.NewWithTimeout(cfg.NodeURI, "/websocket", 30)
 			if err != nil {
 				return err
 			}
