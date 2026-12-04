@@ -119,45 +119,65 @@ func (r *Round1) handleGroup(gid tss.GroupID) {
 		return
 	}
 
+	// Skip if this member already submitted round 1 on-chain.
+	if _, err := groupRes.GetRound1Info(mid); err == nil {
+		logger.Info(":white_check_mark: Round 1 already submitted on-chain, skipping")
+		return
+	}
+
 	// Log
 	logger.Info(":delivery_truck: Processing incoming group")
 
 	// Serialize per-group DKG generation and avoid overwriting an existing local DKG secret
-	// on restart or duplicate event delivery.
+	// on restart or duplicate event delivery. If DKG was persisted before a crash prior to
+	// round 1 submission, reconstruct and submit round 1 from the stored DKG.
 	r.dkgMu.Lock()
-	if _, err := r.context.Store.GetDKG(gid); err == nil {
+	var round1Info types.Round1Info
+	if dkg, err := r.context.Store.GetDKG(gid); err == nil {
 		r.dkgMu.Unlock()
-		logger.Info(":white_check_mark: DKG data already exists in store, skipping regeneration")
-		return
-	}
+		round1Info, err = buildRound1InfoFromDKG(mid, groupRes.DKGContext, dkg)
+		if err != nil {
+			logger.Error(":cold_sweat: Failed to rebuild round1 data from stored DKG with error: %s", err)
+			metrics.IncProcessRound1FailureCount(uint64(gid))
+			return
+		}
+		logger.Info(":white_check_mark: Reusing stored DKG data to submit round 1")
+	} else {
+		// Generate round1 data
+		data, err := tss.GenerateRound1Info(mid, groupRes.Group.Threshold, groupRes.DKGContext)
+		if err != nil {
+			r.dkgMu.Unlock()
+			logger.Error(":cold_sweat: Failed to generate round1 data with error: %s", err)
 
-	// Generate round1 data
-	data, err := tss.GenerateRound1Info(mid, groupRes.Group.Threshold, groupRes.DKGContext)
-	if err != nil {
+			metrics.IncProcessRound1FailureCount(uint64(gid))
+			return
+		}
+
+		// Set group data
+		dkg := store.DKG{
+			GroupID:        gid,
+			MemberID:       mid,
+			Coefficients:   data.Coefficients,
+			OneTimePrivKey: data.OneTimePrivKey,
+		}
+		err = r.context.Store.SetDKG(dkg)
 		r.dkgMu.Unlock()
-		logger.Error(":cold_sweat: Failed to generate round1 data with error: %s", err)
+		if err != nil {
+			logger.Error(":cold_sweat: Failed to set DKG with error: %s", err)
 
-		metrics.IncProcessRound1FailureCount(uint64(gid))
-		return
+			metrics.IncProcessRound1FailureCount(uint64(gid))
+			return
+		}
+
+		metrics.IncDKGLeftGauge()
+		round1Info = types.Round1Info{
+			MemberID:           mid,
+			CoefficientCommits: data.CoefficientCommits,
+			OneTimePubKey:      data.OneTimePubKey,
+			A0Signature:        data.A0Signature,
+			OneTimeSignature:   data.OneTimeSignature,
+		}
 	}
-
-	// Set group data
-	dkg := store.DKG{
-		GroupID:        gid,
-		MemberID:       mid,
-		Coefficients:   data.Coefficients,
-		OneTimePrivKey: data.OneTimePrivKey,
-	}
-	err = r.context.Store.SetDKG(dkg)
-	r.dkgMu.Unlock()
-	if err != nil {
-		logger.Error(":cold_sweat: Failed to set DKG with error: %s", err)
-
-		metrics.IncProcessRound1FailureCount(uint64(gid))
-		return
-	}
-
-	metrics.IncDKGLeftGauge()
 
 	// Send the message to the message channel
 	reqID := atomic.AddUint64(&r.reqID, 1)
@@ -166,13 +186,7 @@ func (r *Round1) handleGroup(gid tss.GroupID) {
 		reqID,
 		types.NewMsgSubmitDKGRound1(
 			gid,
-			types.Round1Info{
-				MemberID:           mid,
-				CoefficientCommits: data.CoefficientCommits,
-				OneTimePubKey:      data.OneTimePubKey,
-				A0Signature:        data.A0Signature,
-				OneTimeSignature:   data.OneTimeSignature,
-			},
+			round1Info,
 			r.context.Config.Granter,
 		),
 		3,
@@ -209,4 +223,36 @@ func (r *Round1) Stop() error {
 // GetResponseReceivers returns the message response receivers of the worker.
 func (r *Round1) GetResponseReceivers() []*msg.ResponseReceiver {
 	return nil
+}
+
+// buildRound1InfoFromDKG reconstructs Round1Info from a previously persisted local DKG secret
+// so a restarted daemon can submit round 1 without regenerating or overwriting its secret.
+func buildRound1InfoFromDKG(mid tss.MemberID, dkgContext []byte, dkg store.DKG) (types.Round1Info, error) {
+	if len(dkg.Coefficients) == 0 {
+		return types.Round1Info{}, fmt.Errorf("stored DKG for group %d has no coefficients", dkg.GroupID)
+	}
+
+	oneTimePubKey := dkg.OneTimePrivKey.Point()
+	oneTimeSig, err := tss.SignOneTime(mid, dkgContext, oneTimePubKey, dkg.OneTimePrivKey)
+	if err != nil {
+		return types.Round1Info{}, err
+	}
+
+	coeffCommits := make(tss.Points, len(dkg.Coefficients))
+	for i, c := range dkg.Coefficients {
+		coeffCommits[i] = c.Point()
+	}
+
+	a0Sig, err := tss.SignA0(mid, dkgContext, coeffCommits[0], dkg.Coefficients[0])
+	if err != nil {
+		return types.Round1Info{}, err
+	}
+
+	return types.Round1Info{
+		MemberID:           mid,
+		CoefficientCommits: coeffCommits,
+		OneTimePubKey:      oneTimePubKey,
+		A0Signature:        a0Sig,
+		OneTimeSignature:   oneTimeSig,
+	}, nil
 }

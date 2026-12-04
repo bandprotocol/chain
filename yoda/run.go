@@ -3,6 +3,7 @@ package yoda
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
 
@@ -65,15 +66,24 @@ func runImpl(c *Context, l *Logger) error {
 	pendingCancel()
 	if err != nil {
 		l.Error(":exploding_head: Failed to get pending requests with error: %s", c, err.Error())
-	} else if resBz != nil {
-		pendingRequests := types.QueryPendingRequestsResponse{}
-		c.encodingConfig.Codec.MustUnmarshal(resBz.Response.Value, &pendingRequests)
+		return fmt.Errorf("failed to query pending requests: %w", err)
+	}
+	if resBz == nil {
+		return errors.New("failed to query pending requests: empty ABCI response")
+	}
+	if resBz.Response.Code != 0 {
+		return fmt.Errorf("failed to query pending requests: code %d: %s", resBz.Response.Code, resBz.Response.Log)
+	}
 
-		l.Info(":mag: Found %d pending requests", len(pendingRequests.RequestIDs))
-		for _, id := range pendingRequests.RequestIDs {
-			c.setPendingRequest(types.RequestID(id))
-			go handleRequest(c, l, types.RequestID(id))
-		}
+	pendingRequests := types.QueryPendingRequestsResponse{}
+	if err := c.encodingConfig.Codec.Unmarshal(resBz.Response.Value, &pendingRequests); err != nil {
+		return fmt.Errorf("failed to unmarshal pending requests: %w", err)
+	}
+
+	l.Info(":mag: Found %d pending requests", len(pendingRequests.RequestIDs))
+	for _, id := range pendingRequests.RequestIDs {
+		c.setPendingRequest(types.RequestID(id))
+		go handleRequest(c, l, types.RequestID(id))
 	}
 
 	for {
