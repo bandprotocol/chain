@@ -2,6 +2,8 @@ package group
 
 import (
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	abci "github.com/cometbft/cometbft/abci/types"
@@ -28,6 +30,7 @@ type Round1 struct {
 	client  *client.Client
 	eventCh <-chan ctypes.ResultEvent
 	reqID   uint64
+	dkgMu   sync.Mutex
 }
 
 var _ cylinder.Worker = &Round1{}
@@ -119,9 +122,19 @@ func (r *Round1) handleGroup(gid tss.GroupID) {
 	// Log
 	logger.Info(":delivery_truck: Processing incoming group")
 
+	// Serialize per-group DKG generation and avoid overwriting an existing local DKG secret
+	// on restart or duplicate event delivery.
+	r.dkgMu.Lock()
+	if _, err := r.context.Store.GetDKG(gid); err == nil {
+		r.dkgMu.Unlock()
+		logger.Info(":white_check_mark: DKG data already exists in store, skipping regeneration")
+		return
+	}
+
 	// Generate round1 data
 	data, err := tss.GenerateRound1Info(mid, groupRes.Group.Threshold, groupRes.DKGContext)
 	if err != nil {
+		r.dkgMu.Unlock()
 		logger.Error(":cold_sweat: Failed to generate round1 data with error: %s", err)
 
 		metrics.IncProcessRound1FailureCount(uint64(gid))
@@ -136,6 +149,7 @@ func (r *Round1) handleGroup(gid tss.GroupID) {
 		OneTimePrivKey: data.OneTimePrivKey,
 	}
 	err = r.context.Store.SetDKG(dkg)
+	r.dkgMu.Unlock()
 	if err != nil {
 		logger.Error(":cold_sweat: Failed to set DKG with error: %s", err)
 
@@ -146,10 +160,10 @@ func (r *Round1) handleGroup(gid tss.GroupID) {
 	metrics.IncDKGLeftGauge()
 
 	// Send the message to the message channel
-	r.reqID += 1
+	reqID := atomic.AddUint64(&r.reqID, 1)
 	r.context.MsgRequestCh <- msg.NewRequest(
 		msg.RequestTypeCreateGroupRound1,
-		r.reqID,
+		reqID,
 		types.NewMsgSubmitDKGRound1(
 			gid,
 			types.Round1Info{
