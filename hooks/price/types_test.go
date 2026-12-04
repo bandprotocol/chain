@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bandprotocol/chain/v3/hooks/price"
+	"github.com/bandprotocol/chain/v3/pkg/obi"
 )
 
 func hexToBytes(hexstr string) []byte {
@@ -60,4 +61,43 @@ func TestSuccessMustDecodeResult(t *testing.T) {
 	commonOutput := price.MustDecodeResult(calldata, result)
 
 	require.EqualValues(t, expected, commonOutput)
+}
+
+func TestDecodeLegacyResultUsesInputMultiplier(t *testing.T) {
+	calldata := obi.MustEncode(price.LegacyInput{
+		Symbols:    []string{"BTC", "ETH"},
+		Multiplier: 1_000_000,
+	})
+	result := obi.MustEncode(price.LegacyOutput{
+		Rates: []uint64{95000_000000, 3500_000000},
+	})
+
+	out, err := price.DecodeStandardResult(calldata, result)
+	require.NoError(t, err)
+	require.Equal(t, uint64(1_000_000), out.Multiplier)
+	require.Equal(t, []string{"BTC", "ETH"}, out.Symbols)
+	require.Equal(t, []uint64{95000_000000, 3500_000000}, out.Rates)
+}
+
+func TestDecodeLegacyResultValidationErrors(t *testing.T) {
+	// Zero multiplier
+	zeroMultCalldata := obi.MustEncode(price.LegacyInput{
+		Symbols:    []string{"BTC"},
+		Multiplier: 0,
+	})
+	singleResult := obi.MustEncode(price.LegacyOutput{Rates: []uint64{100}})
+	_, err := price.DecodeStandardResult(zeroMultCalldata, singleResult)
+	require.Error(t, err)
+
+	// Mismatched symbols/rates length
+	twoSymCalldata := obi.MustEncode(price.LegacyInput{
+		Symbols:    []string{"BTC", "ETH"},
+		Multiplier: price.DefaultMultiplier,
+	})
+	_, err = price.DecodeStandardResult(twoSymCalldata, singleResult)
+	require.Error(t, err)
+
+	// Malformed OBI returns error cleanly
+	_, err = price.DecodeStandardResult([]byte{0xff}, []byte{0xff})
+	require.Error(t, err)
 }

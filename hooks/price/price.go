@@ -81,7 +81,11 @@ func (h *Hook) AfterEndBlock(ctx sdk.Context, events []abci.Event, validatorUpda
 			if result.ResolveStatus == types.RESOLVE_STATUS_SUCCESS {
 				// check whether this result should be stored to database
 				if h.stdOs[result.OracleScriptID] {
-					commonOutput := MustDecodeResult(result.Calldata, result.Result)
+					commonOutput, err := DecodeStandardResult(result.Calldata, result.Result)
+					if err != nil {
+						ctx.Logger().Error("failed to decode price result", "request_id", reqID, "err", err)
+						continue
+					}
 					for idx, symbol := range commonOutput.Symbols {
 						price := types.PriceResult{
 							Symbol:      symbol,

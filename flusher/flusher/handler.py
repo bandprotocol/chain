@@ -212,8 +212,11 @@ class Handler(object):
             msg["transaction_id"] = None
         del msg["tx_hash"]
         msg["accumulated_revenue"] = 0
-        self.conn.execute(data_sources.insert(), msg)
-        self.init_data_source_request_count(msg["id"])
+        res = self.conn.execute(
+            insert(data_sources).values(**msg).on_conflict_do_nothing()
+        )
+        if res.rowcount > 0:
+            self.init_data_source_request_count(msg["id"])
 
     def handle_set_data_source(self, msg):
         msg["transaction_id"] = self.get_transaction_id(msg["tx_hash"])
@@ -241,16 +244,20 @@ class Handler(object):
     def handle_new_request(self, msg):
         msg["transaction_id"] = self.get_transaction_id(msg["tx_hash"])
         del msg["tx_hash"]
-        if "timestamp" in msg:
-            self.handle_set_request_count_per_day({"date": msg["timestamp"]})
+        timestamp = msg.pop("timestamp", None)
+        res = self.conn.execute(
+            insert(requests).values(**msg).on_conflict_do_nothing()
+        )
+        if res.rowcount == 0:
+            return
+        if timestamp is not None:
+            self.handle_set_request_count_per_day({"date": timestamp})
             self.handle_update_oracle_script_requests_count_per_day(
-                {"date": msg["timestamp"], "oracle_script_id": msg["oracle_script_id"]}
+                {"date": timestamp, "oracle_script_id": msg["oracle_script_id"]}
             )
             self.update_oracle_script_last_request(
-                msg["oracle_script_id"], msg["timestamp"]
+                msg["oracle_script_id"], timestamp
             )
-            del msg["timestamp"]
-        self.conn.execute(requests.insert(), msg)
         self.increase_oracle_script_count(msg["oracle_script_id"])
 
     def handle_update_request(self, msg):
@@ -440,7 +447,7 @@ class Handler(object):
     def handle_new_proposal(self, msg):
         msg["proposer_id"] = self.get_account_id(msg["proposer"])
         del msg["proposer"]
-        self.conn.execute(proposals.insert(), msg)
+        self.conn.execute(insert(proposals).values(**msg).on_conflict_do_nothing())
 
     def handle_set_deposit(self, msg):
         msg["depositor_id"] = self.get_account_id(msg["depositor"])
@@ -751,7 +758,7 @@ class Handler(object):
         msg["validator_id"] = self.get_validator_id(msg["validator"])
         del msg["validator"]
 
-        signal_prices = msg.get("signal_prices", [])
+        signal_prices = msg.get("signal_prices") or []
 
         # Prepare a list of dictionaries to batch
         batch_data = [
@@ -765,6 +772,8 @@ class Handler(object):
             }
             for signal_price in signal_prices
         ]
+        if not batch_data:
+            return
 
         # Perform batch insert with on_conflict_do_update using excluded values
         stmt = insert(feeds_validator_prices).values(batch_data)
@@ -814,7 +823,7 @@ class Handler(object):
         )
 
     def handle_set_prices(self, msg):
-        prices = msg.get("prices", [])
+        prices = msg.get("prices") or []
         timestamp = msg["timestamp"]
 
         # Prepare batch data for insert
@@ -827,6 +836,8 @@ class Handler(object):
             }
             for price in prices
         ]
+        if not batch_data:
+            return
 
         # Batch insert with on_conflict_do_update using excluded values
         stmt = insert(feeds_historical_prices).values(batch_data)
