@@ -15,6 +15,7 @@ var (
 	collector *GroguCollector
 
 	updateSignalPriceTimestampMu = sync.Mutex{}
+	signalPriceStatusMu          = sync.Mutex{}
 )
 
 // Metrics is the metrics struct.
@@ -192,6 +193,9 @@ func SetSignalPriceStatuses(newSignalPrices []feedstypes.SignalPrice) {
 	if collector == nil {
 		return
 	}
+
+	signalPriceStatusMu.Lock()
+	defer signalPriceStatusMu.Unlock()
 
 	for _, signal := range newSignalPrices {
 		if oldStatus, ok := collector.SignalPriceStatus[signal.SignalID]; ok {

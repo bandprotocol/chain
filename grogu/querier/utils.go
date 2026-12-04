@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"strconv"
 	"sync/atomic"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 
 	sdk "github.com/cosmos/cosmos-sdk/types/grpc"
 )
+
+const defaultQueryTimeout = 30 * time.Second
 
 type QueryFunction[I, O any] func(ctx context.Context, in *I, opts ...grpc.CallOption) (*O, error)
 
@@ -26,8 +29,11 @@ func getResponseWithBlockHeight[I, O any](
 ) (*responseWithBlockHeight[O], error) {
 	var header metadata.MD
 
+	ctx, cancel := context.WithTimeout(context.Background(), defaultQueryTimeout)
+	defer cancel()
+
 	opts = append(opts, grpc.Header(&header))
-	resp, err := f(context.Background(), in, opts...)
+	resp, err := f(ctx, in, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +83,10 @@ func getMaxBlockHeightResponse[I, O any](
 	var resp *O
 	var localMaxBlockHeight int64
 	var err error
+	timer := time.NewTimer(defaultQueryTimeout)
+	defer timer.Stop()
+
+loop:
 	for range fs {
 		select {
 		case r := <-resultCh:
@@ -88,15 +98,24 @@ func getMaxBlockHeightResponse[I, O any](
 			localMaxBlockHeight = r.blockHeight
 		case err = <-errorCh:
 			continue
+		case <-timer.C:
+			if err == nil {
+				err = fmt.Errorf("query timed out after %s", defaultQueryTimeout)
+			}
+			break loop
 		}
 	}
 
 	if resp != nil {
-		if localMaxBlockHeight < maxBlockHeight.Load() {
-			return nil, fmt.Errorf("block height is lower than latest max block height")
+		for {
+			prev := maxBlockHeight.Load()
+			if localMaxBlockHeight < prev {
+				return nil, fmt.Errorf("block height is lower than latest max block height")
+			}
+			if maxBlockHeight.CompareAndSwap(prev, localMaxBlockHeight) {
+				break
+			}
 		}
-
-		maxBlockHeight.Store(localMaxBlockHeight)
 		return resp, nil
 	}
 
