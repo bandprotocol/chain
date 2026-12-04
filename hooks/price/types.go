@@ -1,6 +1,8 @@
 package price
 
 import (
+	"errors"
+
 	"github.com/bandprotocol/chain/v3/pkg/obi"
 )
 
@@ -36,13 +38,17 @@ type Response struct {
 	Rate         uint64
 }
 
-func MustDecodeResult(calldata, result []byte) CommonOutput {
+func DecodeStandardResult(calldata, result []byte) (CommonOutput, error) {
 	commonOutput, err := DecodeResult(result)
 	if err == nil {
-		return commonOutput
+		return commonOutput, nil
 	}
 
-	commonOutput, err = DecodeLegacyResult(calldata, result)
+	return DecodeLegacyResult(calldata, result)
+}
+
+func MustDecodeResult(calldata, result []byte) CommonOutput {
+	commonOutput, err := DecodeStandardResult(calldata, result)
 	if err != nil {
 		panic(err)
 	}
@@ -59,15 +65,23 @@ func DecodeLegacyResult(calldata, result []byte) (CommonOutput, error) {
 		return CommonOutput{}, err
 	}
 
+	if legacyInput.Multiplier == 0 {
+		return CommonOutput{}, errors.New("legacy multiplier must be positive")
+	}
+
 	err = obi.Decode(result, &legacyOutput)
 	if err != nil {
 		return CommonOutput{}, err
 	}
 
+	if len(legacyInput.Symbols) != len(legacyOutput.Rates) {
+		return CommonOutput{}, errors.New("symbols and rates length mismatch")
+	}
+
 	return CommonOutput{
 		Symbols:    legacyInput.Symbols,
 		Rates:      legacyOutput.Rates,
-		Multiplier: DefaultMultiplier,
+		Multiplier: legacyInput.Multiplier,
 	}, nil
 }
 

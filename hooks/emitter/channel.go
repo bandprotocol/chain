@@ -228,11 +228,22 @@ func (h *Hook) extractOracleRequestPacket(
 			}
 
 			id := oracletypes.RequestID(common.Atoi(events[0]))
-			req := h.oracleKeeper.MustGetRequest(ctx, id)
+			req, err := h.oracleKeeper.GetRequest(ctx, id)
+			if err != nil {
+				return false
+			}
+			os, err := h.oracleKeeper.GetOracleScript(ctx, req.OracleScriptID)
+			if err != nil {
+				return false
+			}
+			var totalFees string
+			if fees, ok := evMap[oracletypes.EventTypeRequest+"."+oracletypes.AttributeKeyTotalFees]; ok && len(fees) > 0 {
+				totalFees = fees[0]
+			}
 			h.Write("NEW_REQUEST", common.JsDict{
 				"id":               id,
 				"tx_hash":          txHash,
-				"oracle_script_id": data.OracleScriptID,
+				"oracle_script_id": req.OracleScriptID,
 				"calldata":         parseBytes(data.Calldata),
 				"ask_count":        data.AskCount,
 				"min_count":        data.MinCount,
@@ -246,13 +257,12 @@ func (h *Hook) extractOracleRequestPacket(
 				"execute_gas_used": uint64(0),
 				"tss_encoder":      data.TSSEncoder,
 				"fee_limit":        data.FeeLimit.String(),
-				"total_fees":       evMap[oracletypes.EventTypeRequest+"."+oracletypes.AttributeKeyTotalFees][0],
+				"total_fees":       totalFees,
 				"is_ibc":           req.IBCChannel != nil,
 			})
 			h.emitRawRequestAndValRequest(ctx, id, req, evMap)
-			os := h.oracleKeeper.MustGetOracleScript(ctx, data.OracleScriptID)
 			data := common.JsDict{
-				"oracle_script_id":     data.OracleScriptID,
+				"oracle_script_id":     req.OracleScriptID,
 				"oracle_script_name":   os.Name,
 				"oracle_script_schema": os.Schema,
 				"calldata":             parseBytes(data.Calldata),
@@ -408,17 +418,19 @@ func (h *Hook) handleMsgRecvPacket(
 		txHash,
 	)
 	if _, ok := evMap[types.EventTypeWriteAck+"."+types.AttributeKeyDataHex]; ok {
-		if ok := h.extractOracleRequestPacket(ctx, txHash, msg.Signer, msg.Packet.Data, evMap, detail, packet); ok {
-			h.Write("NEW_INCOMING_PACKET", packet)
-			return
-		}
-		if ok := h.extractFungibleTokenPacket(msg.Packet.Data, evMap, detail, packet); ok {
-			h.Write("NEW_INCOMING_PACKET", packet)
-			return
-		}
-		if ok := h.extractInterchainAccountPacket(ctx, txHash, msg.Packet.Data, events, evMap, detail, packet); ok {
-			h.Write("NEW_INCOMING_PACKET", packet)
-			return
+		switch {
+		case msg.Packet.DestinationPort == oracletypes.PortID:
+			if h.extractOracleRequestPacket(ctx, txHash, msg.Signer, msg.Packet.Data, evMap, detail, packet) {
+				h.Write("NEW_INCOMING_PACKET", packet)
+			}
+		case msg.Packet.DestinationPort == ibcxfertypes.PortID:
+			if h.extractFungibleTokenPacket(msg.Packet.Data, evMap, detail, packet) {
+				h.Write("NEW_INCOMING_PACKET", packet)
+			}
+		case msg.Packet.DestinationPort == icatypes.HostPortID:
+			if h.extractInterchainAccountPacket(ctx, txHash, msg.Packet.Data, events, evMap, detail, packet) {
+				h.Write("NEW_INCOMING_PACKET", packet)
+			}
 		}
 	}
 }
@@ -476,20 +488,24 @@ func (h *Hook) extractTunnelPricesPacket(
 func (h *Hook) handleEventSendPacket(
 	ctx sdk.Context, evMap common.EvMap,
 ) {
+	srcPort := evMap[types.EventTypeSendPacket+"."+types.AttributeKeySrcPort][0]
 	packet := newPacket(
 		ctx,
-		evMap[types.EventTypeSendPacket+"."+types.AttributeKeySrcPort][0],
+		srcPort,
 		evMap[types.EventTypeSendPacket+"."+types.AttributeKeySrcChannel][0],
 		common.Atoui(evMap[types.EventTypeSendPacket+"."+types.AttributeKeySequence][0]),
 		evMap[types.EventTypeSendPacket+"."+types.AttributeKeyDstPort][0],
 		evMap[types.EventTypeSendPacket+"."+types.AttributeKeyDstChannel][0],
 		nil,
 	)
-	if ok := h.extractOracleResponsePacket(ctx, packet, evMap); ok {
-		h.Write("NEW_OUTGOING_PACKET", packet)
-		return
-	} else if ok := h.extractTunnelPricesPacket(ctx, packet, evMap); ok {
-		h.Write("NEW_OUTGOING_PACKET", packet)
-		return
+	switch srcPort {
+	case oracletypes.PortID:
+		if h.extractOracleResponsePacket(ctx, packet, evMap) {
+			h.Write("NEW_OUTGOING_PACKET", packet)
+		}
+	case tunneltypes.ModuleName:
+		if h.extractTunnelPricesPacket(ctx, packet, evMap) {
+			h.Write("NEW_OUTGOING_PACKET", packet)
+		}
 	}
 }

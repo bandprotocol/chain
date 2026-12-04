@@ -442,8 +442,12 @@ func DecodeV1beta1MsgVoteWeighted(msg *govv1beta1.MsgVoteWeighted, detail common
 }
 
 func DecodeMsgCreateValidator(msg *stakingtypes.MsgCreateValidator, detail common.JsDict) {
-	pk, _ := msg.Pubkey.GetCachedValue().(cryptotypes.PubKey)
-	hexConsPubKey := hex.EncodeToString(pk.Bytes())
+	var hexConsPubKey string
+	if msg.Pubkey != nil {
+		if pk, ok := msg.Pubkey.GetCachedValue().(cryptotypes.PubKey); ok && pk != nil {
+			hexConsPubKey = hex.EncodeToString(pk.Bytes())
+		}
+	}
 
 	detail["description"] = DecodeDescription(msg.Description)
 	detail["commission"] = msg.Commission
@@ -720,8 +724,10 @@ func DecodeBandtssMsgForceTransitionGroup(msg *bandtsstypes.MsgForceTransitionGr
 }
 
 func DecodeBandtssMsgRequestSignature(msg *bandtsstypes.MsgRequestSignature, detail common.JsDict) {
-	detail["content_type"] = msg.Content.TypeUrl
-	detail["content"] = msg.Content.GetCachedValue()
+	if msg.Content != nil {
+		detail["content_type"] = msg.Content.TypeUrl
+		detail["content"] = msg.Content.GetCachedValue()
+	}
 	detail["memo"] = msg.Memo
 	detail["fee_limit"] = msg.FeeLimit
 	detail["sender"] = msg.Sender
@@ -797,8 +803,10 @@ func DecodeRestakeMsgUpdateParams(msg *restaketypes.MsgUpdateParams, detail comm
 func DecodeTunnelMsgCreateTunnel(msg *tunneltypes.MsgCreateTunnel, detail common.JsDict) {
 	detail["signal_deviations"] = msg.GetSignalDeviations()
 	detail["interval"] = msg.Interval
-	detail["route_type"] = msg.GetRoute().TypeUrl
-	detail["route"] = msg.GetRoute().GetCachedValue()
+	if route := msg.GetRoute(); route != nil {
+		detail["route_type"] = route.TypeUrl
+		detail["route"] = route.GetCachedValue()
+	}
 	detail["initial_deposit"] = msg.InitialDeposit
 	detail["creator"] = msg.Creator
 }

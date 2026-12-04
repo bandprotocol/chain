@@ -10,6 +10,7 @@ from sqlalchemy import create_engine
 from .cli import cli
 from .db import tracking
 from .handler import Handler
+from .util import strip_nul_bytes
 
 
 @cli.command()
@@ -61,7 +62,7 @@ def replay(commit_interval, db, servers, echo_sqlalchemy):
             for msg in consumer_iter:
                 handler = Handler(conn)
                 key = msg.key.decode()
-                value = json.loads(msg.value)
+                value = strip_nul_bytes(json.loads(msg.value))
                 if key == "COMMIT":
                     if value["height"] % commit_interval == 0:
                         conn.execute(tracking.update().values(replay_offset=msg.offset))

@@ -2,6 +2,7 @@ package request
 
 import (
 	"encoding/base64"
+	"strings"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -148,11 +149,11 @@ func NewRequest(
 		AnsCount:            ansCount,
 		RequestHeight:       requestHeight,
 		RequestTime:         time.Unix(requestTimeUnix, 0),
-		ClientID:            clientID,
+		ClientID:            strings.ReplaceAll(clientID, "\x00", ""),
 		RawRequests:         rawRequests,
 		Reports:             reports,
-		IBCChannelID:        ibcChannel,
-		IBCPortID:           ibcPort,
+		IBCChannelID:        strings.ReplaceAll(ibcChannel, "\x00", ""),
+		IBCPortID:           strings.ReplaceAll(ibcPort, "\x00", ""),
 		ExecuteGas:          executeGas,
 		ResolveTime:         time.Unix(resolveTimeUnix, 0),
 		ResolveStatus:       resolveStatus.String(),

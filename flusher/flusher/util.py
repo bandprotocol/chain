@@ -12,4 +12,14 @@ def convert_proto_str_to_object(s: str) -> object:
     return result
 
 
+def strip_nul_bytes(obj):
+    if isinstance(obj, str):
+        return obj.replace("\x00", "")
+    if isinstance(obj, list):
+        return [strip_nul_bytes(item) for item in obj]
+    if isinstance(obj, dict):
+        return {strip_nul_bytes(k): strip_nul_bytes(v) for k, v in obj.items()}
+    return obj
+
+
 
