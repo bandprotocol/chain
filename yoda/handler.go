@@ -189,7 +189,6 @@ func handleRawRequest(
 		"BAND_REPORTER":       hex.EncodeToString(pubkey.Bytes()),
 		"BAND_SIGNATURE":      sig,
 	})
-
 	if err != nil {
 		l.Error(":skull: Failed to execute data source script: %s", c, err.Error())
 		processingResultCh <- processingResult{
