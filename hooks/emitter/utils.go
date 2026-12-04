@@ -28,13 +28,18 @@ func splitTxEvents(msgSize int, events []abci.Event) ([]abci.Event, [][]abci.Eve
 	eventGroups := make([][]abci.Event, msgSize)
 	for _, event := range events {
 		n := len(event.Attributes)
+		if n == 0 {
+			txEvents = append(txEvents, event)
+			continue
+		}
 		attrType := event.Attributes[n-1]
 		if attrType.Key != "msg_index" {
 			txEvents = append(txEvents, event)
 		} else {
 			idx, err := strconv.ParseInt(attrType.Value, 10, 0)
-			if err != nil {
-				panic(err)
+			if err != nil || idx < 0 || int(idx) >= msgSize {
+				txEvents = append(txEvents, event)
+				continue
 			}
 			eventGroups[idx] = append(eventGroups[idx], event)
 		}

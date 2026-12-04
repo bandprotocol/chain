@@ -105,7 +105,8 @@ func (h *Hook) handleInitBandtssModule(ctx sdk.Context) {
 func (h *Hook) handleBandtssUpdateMember(ctx sdk.Context, address sdk.AccAddress, groupID tss.GroupID) {
 	member, err := h.bandtssKeeper.GetMember(ctx, address, groupID)
 	if err != nil {
-		panic(err)
+		// Member may have been removed in EndBlock during a same-block group transition.
+		return
 	}
 	h.emitSetBandtssMember(member)
 }

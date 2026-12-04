@@ -138,6 +138,10 @@ func (app *BandApp) Commit() (res *abci.ResponseCommit, err error) {
 func splitEvents(events []abci.Event) (begins []abci.Event, ends []abci.Event) {
 	for _, event := range events {
 		n := len(event.Attributes)
+		if n == 0 {
+			begins = append(begins, event)
+			continue
+		}
 		attrType := event.Attributes[n-1]
 		if attrType.Key != "mode" {
 			// NOTE: There is an event that is emitted when initGenesis (e.g. update_current_feeds)

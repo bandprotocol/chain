@@ -467,7 +467,10 @@ func (h *Hook) AfterDeliverTx(ctx sdk.Context, tx sdk.Tx, res *abci.ExecTxResult
 	rawTx, _ := h.txConfig.TxEncoder()(tx)
 	txHash := tmhash.Sum(rawTx)
 
-	signers, _ := sigTx.GetSigners()
+	signers, err := sigTx.GetSigners()
+	if err != nil || len(signers) == 0 {
+		return
+	}
 
 	txDict := common.JsDict{
 		"hash":         txHash,
