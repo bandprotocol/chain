@@ -2,6 +2,8 @@ package yoda
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -101,6 +103,33 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 	}()
 	defer c.updatePendingGauge(int64(-len(reports)))
 
+	validReports := make([]ReportMsgWithKey, 0, len(reports))
+	for _, report := range reports {
+		if err := report.msg.ValidateBasic(); err != nil {
+			l.Error(":exploding_head: Failed to validate basic for rid %d with error: %s", c, report.msg.RequestID, err.Error())
+			continue
+		}
+		validReports = append(validReports, report)
+	}
+	if len(validReports) == 0 {
+		return
+	}
+
+	if submitReportBatch(c, l, keyIndex, validReports) {
+		return
+	}
+
+	// If a multi-report batch failed for a non-gas reason, retry each report individually
+	// so one invalid or expired request cannot poison healthy reports in the same MsgExec.
+	if len(validReports) > 1 {
+		l.Info(":warning: Retrying %d reports individually after batch failure", len(validReports))
+		for _, single := range validReports {
+			submitReportBatch(c, l, keyIndex, []ReportMsgWithKey{single})
+		}
+	}
+}
+
+func submitReportBatch(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWithKey) bool {
 	// Summarize execute version
 	versionMap := make(map[string]bool)
 	msgs := make([]sdk.Msg, len(reports))
@@ -108,10 +137,6 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 	feeEstimations := make([]FeeEstimationData, len(reports))
 
 	for i, report := range reports {
-		if err := report.msg.ValidateBasic(); err != nil {
-			l.Error(":exploding_head: Failed to validate basic with error: %s", c, err.Error())
-			return
-		}
 		msgs[i] = report.msg
 		ids[i] = report.msg.RequestID
 		feeEstimations[i] = report.feeEstimationData
@@ -168,7 +193,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 		}
 		if txHash == "" {
 			l.Error(":exploding_head: Cannot try to broadcast more than %d try", c, c.maxTry)
-			return
+			return false
 		}
 		txFound := false
 	FindTx:
@@ -183,7 +208,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 			if txResp.Code == 0 {
 				l.Info(":smiling_face_with_sunglasses: Successfully broadcast tx with hash: %s", txHash)
 				c.updateSubmittedCount(int64(len(reports)))
-				return
+				return true
 			}
 			if txResp.Codespace == sdkerrors.RootCodespace &&
 				txResp.Code == sdkerrors.ErrOutOfGas.ABCICode() {
@@ -194,7 +219,7 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 				break FindTx
 			} else {
 				l.Error(":exploding_head: Tx returned nonzero code %d with log: %s, tx hash: %s", c, txResp.Code, txResp.RawLog, txResp.TxHash)
-				return
+				return false
 			}
 		}
 		if !txFound {
@@ -203,10 +228,11 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 				c,
 				txHash,
 			)
-			return
+			return false
 		}
 	}
 	l.Error(":anxious_face_with_sweat: Cannot send reports with adjusted gas: %d", c, gasLimit)
+	return false
 }
 
 // GetExecutable fetches data source executable using the provided client.
@@ -229,12 +255,20 @@ func GetExecutable(c *Context, l *Logger, hash string) ([]byte, error) {
 			return nil, err
 		}
 		resValue = dr.Data
+		sum := sha256.Sum256(resValue)
+		actualHash := hex.EncodeToString(sum[:])
+		if actualHash != hash {
+			err := fmt.Errorf("data source hash mismatch: expected %s, got %s", hash, actualHash)
+			l.Error(":exploding_head: %s", c, err.Error())
+			return nil, err
+		}
 		c.fileCache.AddFile(resValue)
 	} else {
 		l.Debug(":card_file_box: Found data source hash: %s in cache file", hash)
 	}
 
-	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:32])
+	previewLen := min(len(resValue), 32)
+	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:previewLen])
 	return resValue, nil
 }
 
@@ -270,7 +304,9 @@ func GetRequest(c *Context, l *Logger, id types.RequestID) (types.Request, error
 func abciQuery(c *Context, l *Logger, path string, data []byte) (*ctypes.ResultABCIQuery, error) {
 	var lastErr error
 	for try := 0; try < int(c.maxTry); try++ {
-		res, err := c.client.ABCIQuery(context.Background(), path, data)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		res, err := c.client.ABCIQuery(ctx, path, data)
+		cancel()
 		if err != nil {
 			l.Debug(":skull: Failed to query on %s request with error: %s", path, err.Error())
 			lastErr = err
