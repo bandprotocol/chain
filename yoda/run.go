@@ -60,17 +60,20 @@ func runImpl(c *Context, l *Logger) error {
 	bz := c.encodingConfig.Codec.MustMarshal(&types.QueryPendingRequestsRequest{
 		ValidatorAddress: c.validator.String(),
 	})
-	resBz, err := c.client.ABCIQuery(context.Background(), "/band.oracle.v1.Query/PendingRequests", bz)
+	pendingCtx, pendingCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	resBz, err := c.client.ABCIQuery(pendingCtx, "/band.oracle.v1.Query/PendingRequests", bz)
+	pendingCancel()
 	if err != nil {
 		l.Error(":exploding_head: Failed to get pending requests with error: %s", c, err.Error())
-	}
-	pendingRequests := types.QueryPendingRequestsResponse{}
-	c.encodingConfig.Codec.MustUnmarshal(resBz.Response.Value, &pendingRequests)
+	} else if resBz != nil {
+		pendingRequests := types.QueryPendingRequestsResponse{}
+		c.encodingConfig.Codec.MustUnmarshal(resBz.Response.Value, &pendingRequests)
 
-	l.Info(":mag: Found %d pending requests", len(pendingRequests.RequestIDs))
-	for _, id := range pendingRequests.RequestIDs {
-		c.pendingRequests[types.RequestID(id)] = true
-		go handleRequest(c, l, types.RequestID(id))
+		l.Info(":mag: Found %d pending requests", len(pendingRequests.RequestIDs))
+		for _, id := range pendingRequests.RequestIDs {
+			c.setPendingRequest(types.RequestID(id))
+			go handleRequest(c, l, types.RequestID(id))
+		}
 	}
 
 	for {
@@ -140,7 +143,7 @@ func runCmd(c *Context) *cobra.Command {
 				return err
 			}
 			l.Info(":star: Creating HTTP client with node URI: %s", cfg.NodeURI)
-			c.client, err = httpclient.New(cfg.NodeURI, "/websocket")
+			c.client, err = httpclient.NewWithTimeout(cfg.NodeURI, "/websocket", 30)
 			if err != nil {
 				return err
 			}

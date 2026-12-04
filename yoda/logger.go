@@ -1,6 +1,7 @@
 package yoda
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/kyokomi/emoji"
@@ -17,15 +18,15 @@ func NewLogger(level log.FilterFunc) *Logger {
 }
 
 func (l *Logger) Debug(format string, args ...interface{}) {
-	l.logger.Debug(emoji.Sprintf(format, args...))
+	l.logger.Debug(fmt.Sprintf(emoji.Sprint(format), args...))
 }
 
 func (l *Logger) Info(format string, args ...interface{}) {
-	l.logger.Info(emoji.Sprintf(format, args...))
+	l.logger.Info(fmt.Sprintf(emoji.Sprint(format), args...))
 }
 
 func (l *Logger) Error(format string, c *Context, args ...interface{}) {
-	l.logger.Error(emoji.Sprintf(format, args...))
+	l.logger.Error(fmt.Sprintf(emoji.Sprint(format), args...))
 	c.updateErrorCount(1)
 }
 
