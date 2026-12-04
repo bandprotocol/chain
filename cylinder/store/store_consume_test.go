@@ -51,3 +51,26 @@ func TestConsumeDEAtomicSingleUse(t *testing.T) {
 	require.Equal(t, int32(1), okCount)
 	require.False(t, s.HasDE(pubDE))
 }
+
+func TestRemoveDEReportsPresence(t *testing.T) {
+	s := store.NewStore(dbm.NewMemDB())
+	pubDE := types.DE{
+		PubD: tss.Point([]byte("pubD-test-point-33-bytes-padding!")),
+		PubE: tss.Point([]byte("pubE-test-point-33-bytes-padding!")),
+	}
+	privDE := store.DE{
+		PubDE: pubDE,
+		PrivD: tss.Scalar([]byte("privD-secret-scalar-32-bytes-pad")),
+		PrivE: tss.Scalar([]byte("privE-secret-scalar-32-bytes-pad")),
+	}
+	require.NoError(t, s.SetDE(privDE))
+
+	removed, err := s.RemoveDE(pubDE)
+	require.NoError(t, err)
+	require.True(t, removed)
+
+	// Removing an already-consumed/deleted DE must return false so metrics are not double-decremented.
+	removed, err = s.RemoveDE(pubDE)
+	require.NoError(t, err)
+	require.False(t, removed)
+}

@@ -200,8 +200,9 @@ func handleRawRequest(
 
 	output := result.Output
 	code := result.Code
-	if uint64(len(output)) > types.DefaultMaxReportDataSize {
-		l.Error(":warning: Data source output size %d exceeds max report size %d", c, len(output), types.DefaultMaxReportDataSize)
+	maxReportDataSize := GetMaxReportDataSize(c, l)
+	if uint64(len(output)) > maxReportDataSize {
+		l.Error(":warning: Data source output size %d exceeds max report size %d", c, len(output), maxReportDataSize)
 		output = []byte("OUTPUT_TOO_LARGE")
 		code = 255
 	}
