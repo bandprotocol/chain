@@ -3,7 +3,7 @@ package signaller
 import (
 	"crypto/sha256"
 	"fmt"
-	"math"
+	"math/big"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -35,13 +35,21 @@ func isDeviated(deviationBasisPoint int64, oldPrice uint64, newPrice uint64) boo
 	if oldPrice == 0 {
 		return newPrice != 0
 	}
+	if deviationBasisPoint <= 0 {
+		return true
+	}
 
-	// Calculate the deviation
-	diff := math.Abs(float64(newPrice) - float64(oldPrice))
-	dev := int64((diff * 10000) / float64(oldPrice))
+	var diff uint64
+	if newPrice >= oldPrice {
+		diff = newPrice - oldPrice
+	} else {
+		diff = oldPrice - newPrice
+	}
 
-	// Check if the new price deviation is meets or exceeds the bounds
-	return deviationBasisPoint <= dev
+	// Compare diff * 10000 >= deviationBasisPoint * oldPrice using arbitrary precision
+	lhs := new(big.Int).Mul(new(big.Int).SetUint64(diff), big.NewInt(10000))
+	rhs := new(big.Int).Mul(big.NewInt(deviationBasisPoint), new(big.Int).SetUint64(oldPrice))
+	return lhs.Cmp(rhs) >= 0
 }
 
 func convertPriceData(price *bothan.Price) (types.SignalPrice, error) {
@@ -84,10 +92,11 @@ func calculateAssignedTime(
 	dpStart uint64,
 	dpOffset uint64,
 ) time.Time {
-	hashed := sha256.Sum256(append(valAddr.Bytes(), sdk.Uint64ToBigEndian(uint64(timestamp))...))
-	offset := sdk.BigEndianToUint64(
-		hashed[:],
-	)%dpOffset + dpStart
+	offset := dpStart
+	if dpOffset > 0 {
+		hashed := sha256.Sum256(append(valAddr.Bytes(), sdk.Uint64ToBigEndian(uint64(timestamp))...))
+		offset += sdk.BigEndianToUint64(hashed[:]) % dpOffset
+	}
 	timeOffset := interval * int64(offset) / 100
 
 	return time.Unix(timestamp+timeOffset, 0)
