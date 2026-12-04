@@ -16,11 +16,17 @@ var (
 )
 
 func (h *Hook) emitSetValidator(ctx sdk.Context, addr sdk.ValAddress) types.Validator {
-	val, _ := h.stakingKeeper.GetValidator(ctx, addr)
+	val, err := h.stakingKeeper.GetValidator(ctx, addr)
+	if err != nil {
+		return types.Validator{}
+	}
+	pub, err := val.ConsPubKey()
+	if err != nil || pub == nil {
+		return val
+	}
 	currentReward, currentRatio := h.getCurrentRewardAndCurrentRatio(ctx, addr)
 	valAccComm, _ := h.distrKeeper.GetValidatorAccumulatedCommission(ctx, addr)
 	accCommission, _ := valAccComm.Commission.TruncateDecimal()
-	pub, _ := val.ConsPubKey()
 
 	h.Write("SET_VALIDATOR", common.JsDict{
 		"operator_address":       addr.String(),
