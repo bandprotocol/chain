@@ -105,9 +105,9 @@ type AppKeepers struct {
 	MintKeeper            mintkeeper.Keeper
 	DistrKeeper           distrkeeper.Keeper
 	GovKeeper             *govkeeper.Keeper
-	CrisisKeeper          *crisiskeeper.Keeper
+	CrisisKeeper          *crisiskeeper.Keeper //nolint:staticcheck // SA1019
 	UpgradeKeeper         *upgradekeeper.Keeper
-	ParamsKeeper          paramskeeper.Keeper
+	ParamsKeeper          paramskeeper.Keeper //nolint:staticcheck // SA1019
 	FeeGrantKeeper        feegrantkeeper.Keeper
 	EvidenceKeeper        evidencekeeper.Keeper
 	AuthzKeeper           authzkeeper.Keeper
@@ -229,7 +229,7 @@ func NewAppKeeper(
 		logger,
 	)
 
-	appKeepers.CrisisKeeper = crisiskeeper.NewKeeper(
+	appKeepers.CrisisKeeper = crisiskeeper.NewKeeper( //nolint:staticcheck // SA1019
 		appCodec,
 		runtime.NewKVStoreService(appKeepers.keys[crisistypes.StoreKey]),
 		invCheckPeriod,
@@ -558,8 +558,8 @@ func initParamsKeeper(
 	appCodec codec.BinaryCodec,
 	legacyAmino *codec.LegacyAmino,
 	key, tkey storetypes.StoreKey,
-) paramskeeper.Keeper {
-	paramsKeeper := paramskeeper.NewKeeper(appCodec, legacyAmino, key, tkey)
+) paramskeeper.Keeper { //nolint:staticcheck // SA1019
+	paramsKeeper := paramskeeper.NewKeeper(appCodec, legacyAmino, key, tkey) //nolint:staticcheck // SA1019
 
 	// register the key tables for legacy param subspaces
 	keyTable := ibcclienttypes.ParamKeyTable()
@@ -569,8 +569,7 @@ func initParamsKeeper(
 		WithKeyTable(stakingtypes.ParamKeyTable()) //nolint: staticcheck // SA1019
 	paramsKeeper.Subspace(banktypes.ModuleName).
 		WithKeyTable(banktypes.ParamKeyTable()) //nolint: staticcheck // SA1019
-	paramsKeeper.Subspace(minttypes.ModuleName).
-		WithKeyTable(minttypes.ParamKeyTable()) //nolint: staticcheck // SA1019
+	paramsKeeper.Subspace(minttypes.ModuleName)
 	paramsKeeper.Subspace(distrtypes.ModuleName).
 		WithKeyTable(distrtypes.ParamKeyTable()) //nolint: staticcheck // SA1019
 	paramsKeeper.Subspace(slashingtypes.ModuleName).

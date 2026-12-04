@@ -68,7 +68,7 @@ func (p OracleRequestPacketData) ValidateBasic() error {
 
 // GetBytes is a helper for serialising
 func (p OracleRequestPacketData) GetBytes() []byte {
-	return sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&p))
+	return sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&p)) //nolint:staticcheck // SA1019
 }
 
 func NewOracleRequestPacketAcknowledgement(requestID RequestID) *OracleRequestPacketAcknowledgement {
@@ -100,5 +100,5 @@ func NewOracleResponsePacketData(
 
 // GetBytes returns the bytes representation of this oracle response packet data.
 func (p OracleResponsePacketData) GetBytes() []byte {
-	return sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&p))
+	return sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&p)) //nolint:staticcheck // SA1019
 }

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* (bump) Use cosmos-sdk v0.53.8 and add v3_2 upgrade handler
 * (oracle) Tighten request and data source parameter validation
 * (tunnel) Validate signal ID length
 * (bump) Use go-owasm v0.3.3

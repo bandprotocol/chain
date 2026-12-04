@@ -39,7 +39,7 @@ func (r AxelarMemo) String() (string, error) {
 		return "", err
 	}
 
-	sj, err := sdk.SortJSON(j)
+	sj, err := sdk.SortJSON(j) //nolint:staticcheck // SA1019
 	if err != nil {
 		return "", err
 	}

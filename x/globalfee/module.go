@@ -28,7 +28,7 @@ var (
 	_ module.HasGenesis  = AppModule{}
 	_ module.HasServices = AppModule{}
 
-	_ module.AppModule = AppModule{}
+	_ module.AppModule = AppModule{} //nolint:staticcheck // SA1019
 )
 
 // AppModuleBasic defines the basic application module used by the globalfee module.
