@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [v3.2.0](https://github.com/bandprotocol/chain/releases/tag/v3.2.0)
+
+* (chain) Require the governance module account to create or edit data sources and oracle scripts
+
+## [v3.1.5](https://github.com/bandprotocol/chain/releases/tag/v3.1.5)
 
 * (oracle) Tighten request and data source parameter validation
 * (tunnel) Validate signal ID length
