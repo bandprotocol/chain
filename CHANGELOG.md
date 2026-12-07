@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* (bump) Use CometBFT v0.38.27
 * (bump) Use go-owasm v0.3.3
 * (restake) Apply the locked-power check only within a transaction context
 * (mempool) Ignore authz MsgExec with no inner messages in lane matching
