@@ -101,7 +101,7 @@ func (suite *KeeperTestSuite) TestAllocateTokensOneActive() {
 		suite.distrKeeper.EXPECT().
 			AllocateTokensToValidator(gomock.Any(), validators[1].Validator, sdk.DecCoins{{Denom: "uband", Amount: math.LegacyNewDec(686000)}}),
 		suite.distrKeeper.EXPECT().
-			AllocateTokensToValidator(gomock.Any(), validators[1].Validator, (sdk.DecCoins)(nil)),
+			AllocateTokensToValidator(gomock.Any(), validators[1].Validator, sdk.DecCoins(nil)),
 	)
 
 	require.NoError(k.AllocateTokens(ctx, defaultVotes))
@@ -149,7 +149,7 @@ func (suite *KeeperTestSuite) TestAllocateTokensAllActive() {
 		suite.distrKeeper.EXPECT().
 			AllocateTokensToValidator(gomock.Any(), validators[2].Validator, sdk.DecCoins{{Denom: "uband", Amount: math.LegacyNewDec(68600)}}),
 		suite.distrKeeper.EXPECT().
-			AllocateTokensToValidator(gomock.Any(), validators[0].Validator, (sdk.DecCoins)(nil)),
+			AllocateTokensToValidator(gomock.Any(), validators[0].Validator, sdk.DecCoins(nil)),
 	)
 
 	require.NoError(k.AllocateTokens(ctx, defaultVotes))

@@ -56,7 +56,7 @@ func (p Packet) GetReceiptValue() (PacketReceiptI, error) {
 	if !ok {
 		return nil, sdkerrors.ErrInvalidType.Wrapf(
 			"expected %T, got %T",
-			(PacketReceiptI)(nil),
+			PacketReceiptI(nil),
 			p.Receipt.GetCachedValue(),
 		)
 	}
