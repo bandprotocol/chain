@@ -126,7 +126,7 @@ func NewMsgCreateAxelarTunnel(
 func (m MsgCreateTunnel) GetRouteValue() (RouteI, error) {
 	r, ok := m.Route.GetCachedValue().(RouteI)
 	if !ok {
-		return nil, sdkerrors.ErrInvalidType.Wrapf("expected %T, got %T", (RouteI)(nil), m.Route.GetCachedValue())
+		return nil, sdkerrors.ErrInvalidType.Wrapf("expected %T, got %T", RouteI(nil), m.Route.GetCachedValue())
 	}
 
 	return r, nil
@@ -253,7 +253,7 @@ func NewMsgUpdateAxelarRoute(
 func (m MsgUpdateRoute) GetRouteValue() (RouteI, error) {
 	r, ok := m.Route.GetCachedValue().(RouteI)
 	if !ok {
-		return nil, sdkerrors.ErrInvalidType.Wrapf("expected %T, got %T", (RouteI)(nil), m.Route.GetCachedValue())
+		return nil, sdkerrors.ErrInvalidType.Wrapf("expected %T, got %T", RouteI(nil), m.Route.GetCachedValue())
 	}
 	return r, nil
 }
