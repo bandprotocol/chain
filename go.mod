@@ -1,6 +1,6 @@
 module github.com/bandprotocol/chain/v3
 
-go 1.25.14
+go 1.26.12
 
 require (
 	cosmossdk.io/api v0.9.2

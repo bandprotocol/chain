@@ -3,7 +3,7 @@
 # docker run --rm -v $(pwd):/workspace --workdir /workspace cosmossdk-proto sh ./scripts/protocgen.sh
 
 FROM bufbuild/buf:1.9.0 as BUILDER
-FROM golang:1.25.14-alpine
+FROM golang:1.26.12-alpine
 
 RUN apk add --no-cache \
   nodejs \

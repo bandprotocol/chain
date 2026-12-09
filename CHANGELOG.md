@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-* (bump) Use cosmos-sdk v0.53.9, CometBFT v0.38.27, and Go 1.25.14, and add v3_2 upgrade handler
+* (bump) Use cosmos-sdk v0.53.9, CometBFT v0.38.27, and Go 1.26.12, and add v3_2 upgrade handler
 * (oracle) Tighten request and data source parameter validation
 * (tunnel) Validate signal ID length
 

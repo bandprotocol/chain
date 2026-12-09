@@ -1,4 +1,4 @@
-FROM golang:1.25.14-alpine3.23 AS go-builder
+FROM golang:1.26.12-alpine3.24 AS go-builder
 
 SHELL ["/bin/sh", "-ecuxo", "pipefail"]
 RUN apk add --no-cache ca-certificates build-base linux-headers git gmp gmp-dev gmp-static
@@ -20,7 +20,7 @@ RUN LEDGER_ENABLED=true BUILD_TAGS=muslc LINK_STATICALLY=true make install \
     && (file /go/bin/bandd | grep "statically linked")
 
 # --------------------------------------------------------
-FROM alpine:3.23
+FROM alpine:3.24
 
 COPY --from=go-builder /go/bin/bandd /usr/bin/bandd
 
