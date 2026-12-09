@@ -23,5 +23,5 @@ func NewIBCHookMemo(
 
 // JSONString returns the JSON string representation of the IBCHookMemo
 func (r IBCHookMemo) JSONString() string {
-	return string(sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&r))) //nolint:staticcheck // SA1019
+	return string(sdk.MustSortJSON(ModuleCdc.MustMarshalJSON(&r)))
 }

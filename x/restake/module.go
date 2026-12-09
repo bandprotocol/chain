@@ -27,7 +27,7 @@ const (
 
 var (
 	_ module.AppModuleBasic = AppModuleBasic{}
-	_ module.AppModule      = AppModule{} //nolint:staticcheck // SA1019
+	_ module.AppModule      = AppModule{}
 	_ module.HasGenesis     = AppModule{}
 	_ module.HasServices    = AppModule{}
 

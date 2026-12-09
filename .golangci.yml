@@ -88,6 +88,13 @@ linters:
       - linters:
           - staticcheck
         text: 'ST1003:'
+      - linters:
+          - staticcheck
+        text: 'SA1019: .*(x/crisis/keeper\.|crisis\.(FlagSkipGenesisInvariants|NewAppModule|AddModuleInitFlags)|params\.NewAppModule|x/params/keeper\.|InvariantRegistry|RegisterInvariants|module\.AppModule|SortJSON|GenesisCoreCommand)'
+      - linters:
+          - staticcheck
+        path: app/sim_test\.go$
+        text: 'SA1019:'
     paths:
       - .*\.pb\.go$
       - .*\.pb\.gw\.\.go$

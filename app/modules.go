@@ -91,8 +91,8 @@ func appModules(
 	appCodec codec.Codec,
 	txConfig client.TxEncodingConfig,
 	skipGenesisInvariants bool,
-) []module.AppModule { //nolint:staticcheck // SA1019
-	return []module.AppModule{ //nolint:staticcheck // SA1019
+) []module.AppModule {
+	return []module.AppModule{
 		genutil.NewAppModule(
 			app.AccountKeeper,
 			app.StakingKeeper,
@@ -103,7 +103,7 @@ func appModules(
 		vesting.NewAppModule(app.AccountKeeper, app.BankKeeper),
 		bank.NewAppModule(appCodec, app.BankKeeper, app.AccountKeeper, app.GetSubspace(banktypes.ModuleName)),
 		capability.NewAppModule(appCodec, *app.CapabilityKeeper, false),
-		crisis.NewAppModule(app.CrisisKeeper, skipGenesisInvariants, app.GetSubspace(crisistypes.ModuleName)), //nolint:staticcheck // SA1019
+		crisis.NewAppModule(app.CrisisKeeper, skipGenesisInvariants, app.GetSubspace(crisistypes.ModuleName)),
 		gov.NewAppModule(
 			appCodec,
 			app.GovKeeper,
@@ -148,7 +148,7 @@ func appModules(
 		authzmodule.NewAppModule(appCodec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.interfaceRegistry),
 		ibc.NewAppModule(app.IBCKeeper),
 		ibctm.NewAppModule(),
-		sdkparams.NewAppModule(app.ParamsKeeper), //nolint:staticcheck // SA1019
+		sdkparams.NewAppModule(app.ParamsKeeper),
 		consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper),
 		oracle.NewAppModule(
 			appCodec,
@@ -250,7 +250,7 @@ func simulationModules(
 			app.GetSubspace(slashingtypes.ModuleName),
 			app.interfaceRegistry,
 		),
-		sdkparams.NewAppModule(app.ParamsKeeper), //nolint:staticcheck // SA1019
+		sdkparams.NewAppModule(app.ParamsKeeper),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		authzmodule.NewAppModule(appCodec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.interfaceRegistry),
 		oracle.NewAppModule(

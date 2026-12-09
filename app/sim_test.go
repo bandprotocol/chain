@@ -77,7 +77,7 @@ func TestFullAppSimulation(t *testing.T) {
 		"leveldb-app-sim",
 		"Simulation",
 		simcli.FlagVerboseValue,
-		simcli.FlagEnabledValue, //nolint:staticcheck // SA1019
+		simcli.FlagEnabledValue,
 	)
 	if skip {
 		t.Skip("skipping application simulation")
@@ -91,7 +91,7 @@ func TestFullAppSimulation(t *testing.T) {
 
 	appOptions := make(simtestutil.AppOptionsMap, 0)
 	appOptions[flags.FlagHome] = DefaultNodeHome
-	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue //nolint:staticcheck // SA1019
+	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue
 
 	app := NewBandApp(
 		logger,
@@ -114,7 +114,7 @@ func TestFullAppSimulation(t *testing.T) {
 		app.BaseApp,
 		simtestutil.AppStateFn(app.AppCodec(), app.SimulationManager(), NewDefaultGenesisState(app.AppCodec())),
 		simtypes.RandomAccounts, // Replace with own random account function if using keys other than secp256k1
-		simtestutil.SimulationOperations(app, app.AppCodec(), config), //nolint:staticcheck // SA1019
+		simtestutil.SimulationOperations(app, app.AppCodec(), config),
 		app.ModuleAccountAddrs(),
 		config,
 		app.AppCodec(),
@@ -139,7 +139,7 @@ func TestAppImportExport(t *testing.T) {
 		"leveldb-app-sim",
 		"Simulation",
 		simcli.FlagVerboseValue,
-		simcli.FlagEnabledValue, //nolint:staticcheck // SA1019
+		simcli.FlagEnabledValue,
 	)
 	if skip {
 		t.Skip("skipping application import/export simulation")
@@ -153,7 +153,7 @@ func TestAppImportExport(t *testing.T) {
 
 	appOptions := make(simtestutil.AppOptionsMap, 0)
 	appOptions[flags.FlagHome] = DefaultNodeHome
-	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue //nolint:staticcheck // SA1019
+	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue
 
 	app := NewBandApp(
 		logger,
@@ -176,7 +176,7 @@ func TestAppImportExport(t *testing.T) {
 		app.BaseApp,
 		simtestutil.AppStateFn(app.AppCodec(), app.SimulationManager(), NewDefaultGenesisState(app.AppCodec())),
 		simtypes.RandomAccounts, // Replace with own random account function if using keys other than secp256k1
-		simtestutil.SimulationOperations(app, app.AppCodec(), config), //nolint:staticcheck // SA1019
+		simtestutil.SimulationOperations(app, app.AppCodec(), config),
 		app.ModuleAccountAddrs(),
 		config,
 		app.AppCodec(),
@@ -203,7 +203,7 @@ func TestAppImportExport(t *testing.T) {
 		"leveldb-app-sim-2",
 		"Simulation-2",
 		simcli.FlagVerboseValue,
-		simcli.FlagEnabledValue, //nolint:staticcheck // SA1019
+		simcli.FlagEnabledValue,
 	)
 	require.NoError(t, err, "simulation setup failed")
 
@@ -309,7 +309,7 @@ func TestAppSimulationAfterImport(t *testing.T) {
 		"leveldb-app-sim",
 		"Simulation",
 		simcli.FlagVerboseValue,
-		simcli.FlagEnabledValue, //nolint:staticcheck // SA1019
+		simcli.FlagEnabledValue,
 	)
 	if skip {
 		t.Skip("skipping application simulation after import")
@@ -323,7 +323,7 @@ func TestAppSimulationAfterImport(t *testing.T) {
 
 	appOptions := make(simtestutil.AppOptionsMap, 0)
 	appOptions[flags.FlagHome] = DefaultNodeHome
-	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue //nolint:staticcheck // SA1019
+	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue
 
 	app := NewBandApp(
 		logger,
@@ -346,7 +346,7 @@ func TestAppSimulationAfterImport(t *testing.T) {
 		app.BaseApp,
 		simtestutil.AppStateFn(app.AppCodec(), app.SimulationManager(), NewDefaultGenesisState(app.AppCodec())),
 		simtypes.RandomAccounts, // Replace with own random account function if using keys other than secp256k1
-		simtestutil.SimulationOperations(app, app.AppCodec(), config), //nolint:staticcheck // SA1019
+		simtestutil.SimulationOperations(app, app.AppCodec(), config),
 		app.ModuleAccountAddrs(),
 		config,
 		app.AppCodec(),
@@ -378,7 +378,7 @@ func TestAppSimulationAfterImport(t *testing.T) {
 		"leveldb-app-sim-2",
 		"Simulation-2",
 		simcli.FlagVerboseValue,
-		simcli.FlagEnabledValue, //nolint:staticcheck // SA1019
+		simcli.FlagEnabledValue,
 	)
 	require.NoError(t, err, "simulation setup failed")
 
@@ -414,7 +414,7 @@ func TestAppSimulationAfterImport(t *testing.T) {
 		newApp.BaseApp,
 		simtestutil.AppStateFn(app.AppCodec(), app.SimulationManager(), NewDefaultGenesisState(app.AppCodec())),
 		simtypes.RandomAccounts, // Replace with own random account function if using keys other than secp256k1
-		simtestutil.SimulationOperations(newApp, newApp.AppCodec(), config), //nolint:staticcheck // SA1019
+		simtestutil.SimulationOperations(newApp, newApp.AppCodec(), config),
 		app.ModuleAccountAddrs(),
 		config,
 		app.AppCodec(),
@@ -425,15 +425,15 @@ func TestAppSimulationAfterImport(t *testing.T) {
 func TestAppStateDeterminism(t *testing.T) {
 	// TODO: Make another test for the fuzzer itself, which just has noOp txs
 	// and doesn't depend on the application.
-	if !simcli.FlagEnabledValue { //nolint:staticcheck // SA1019
+	if !simcli.FlagEnabledValue {
 		t.Skip("skipping application simulation")
 	}
 
 	config := simcli.NewConfigFromFlags()
 	config.InitialBlockHeight = 1
 	config.ExportParamsPath = ""
-	config.OnOperation = false   //nolint:staticcheck // SA1019
-	config.AllInvariants = false //nolint:staticcheck // SA1019
+	config.OnOperation = false
+	config.AllInvariants = false
 	config.ChainID = BandAppChainID
 
 	numSeeds := 3
@@ -447,7 +447,7 @@ func TestAppStateDeterminism(t *testing.T) {
 	appHashList := make([]json.RawMessage, numTimesToRunPerSeed)
 	appOptions := make(simtestutil.AppOptionsMap, 0)
 	appOptions[flags.FlagHome] = DefaultNodeHome
-	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue //nolint:staticcheck // SA1019
+	appOptions[server.FlagInvCheckPeriod] = simcli.FlagPeriodValue
 
 	for i := 0; i < numSeeds; i++ {
 		if config.Seed == simcli.DefaultSeedValue {
@@ -494,7 +494,7 @@ func TestAppStateDeterminism(t *testing.T) {
 					NewDefaultGenesisState(app.AppCodec()),
 				),
 				simtypes.RandomAccounts, // Replace with own random account function if using keys other than secp256k1
-				simtestutil.SimulationOperations(app, app.AppCodec(), config), //nolint:staticcheck // SA1019
+				simtestutil.SimulationOperations(app, app.AppCodec(), config),
 				app.ModuleAccountAddrs(),
 				config,
 				app.AppCodec(),

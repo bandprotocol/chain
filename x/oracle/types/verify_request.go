@@ -24,5 +24,5 @@ func NewRequestVerification(
 
 func (msg RequestVerification) GetSignBytes() []byte {
 	bz, _ := json.Marshal(msg)
-	return sdk.MustSortJSON(bz) //nolint:staticcheck // SA1019
+	return sdk.MustSortJSON(bz)
 }

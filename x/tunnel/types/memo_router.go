@@ -36,5 +36,5 @@ func (r RouterMemo) JSONString() (string, error) {
 		return "", err
 	}
 
-	return string(sdk.MustSortJSON(bz)), nil //nolint:staticcheck // SA1019
+	return string(sdk.MustSortJSON(bz)), nil
 }
