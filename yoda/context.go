@@ -51,10 +51,6 @@ type Context struct {
 	pendingRequestsMu sync.Mutex
 	pendingRequests   map[types.RequestID]bool
 
-	maxReportDataSizeMu  sync.Mutex
-	maxReportDataSize    uint64
-	maxReportDataSizeExp time.Time
-
 	metricsEnabled bool
 	handlingGauge  int64
 	pendingGauge   int64

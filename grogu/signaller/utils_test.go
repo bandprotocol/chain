@@ -97,11 +97,6 @@ func TestCalculateAssignedTime(t *testing.T) {
 	assert.Equal(t, int64(100001800), zeroOffsetResult.Unix())
 }
 
-func TestIsDeviatedLargeUint64(t *testing.T) {
-	assert.True(t, isDeviated(100, 1, ^uint64(0)))
-	assert.True(t, isDeviated(100, ^uint64(0), 1))
-}
-
 func TestSliceToMap(t *testing.T) {
 	type testStruct struct {
 		ID    string

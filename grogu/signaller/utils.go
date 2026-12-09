@@ -3,7 +3,7 @@ package signaller
 import (
 	"crypto/sha256"
 	"fmt"
-	"math/big"
+	"math"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -35,21 +35,13 @@ func isDeviated(deviationBasisPoint int64, oldPrice uint64, newPrice uint64) boo
 	if oldPrice == 0 {
 		return newPrice != 0
 	}
-	if deviationBasisPoint <= 0 {
-		return true
-	}
 
-	var diff uint64
-	if newPrice >= oldPrice {
-		diff = newPrice - oldPrice
-	} else {
-		diff = oldPrice - newPrice
-	}
+	// Calculate the deviation
+	diff := math.Abs(float64(newPrice) - float64(oldPrice))
+	dev := int64((diff * 10000) / float64(oldPrice))
 
-	// Compare diff * 10000 >= deviationBasisPoint * oldPrice using arbitrary precision
-	lhs := new(big.Int).Mul(new(big.Int).SetUint64(diff), big.NewInt(10000))
-	rhs := new(big.Int).Mul(big.NewInt(deviationBasisPoint), new(big.Int).SetUint64(oldPrice))
-	return lhs.Cmp(rhs) >= 0
+	// Check if the new price deviation is meets or exceeds the bounds
+	return deviationBasisPoint <= dev
 }
 
 func convertPriceData(price *bothan.Price) (types.SignalPrice, error) {

@@ -36,8 +36,6 @@ func New(
 }
 
 func (u *Updater) Start(sigChan chan<- os.Signal) {
-	u.checkAndUpdateBothan()
-
 	ticker := time.NewTicker(u.queryInterval)
 	defer ticker.Stop()
 
