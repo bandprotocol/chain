@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"sync"
 
 	dbm "github.com/cometbft/cometbft-db"
 
@@ -14,7 +15,8 @@ import (
 
 // Store represents a data store for storing data information for Cylinder process
 type Store struct {
-	DB dbm.DB
+	DB   dbm.DB
+	deMu sync.Mutex
 }
 
 // NewStore creates a new instance of Store with the provided database.
@@ -193,4 +195,36 @@ func (s *Store) HasDE(pubDE types.DE) bool {
 // DeleteDE deletes the private (d, E) by the given public (D, E)
 func (s *Store) DeleteDE(pubDE types.DE) error {
 	return s.DB.DeleteSync(DEStoreKey(pubDE))
+}
+
+// RemoveDE atomically deletes the private (d, E) if it exists and reports whether it was present.
+func (s *Store) RemoveDE(pubDE types.DE) (bool, error) {
+	s.deMu.Lock()
+	defer s.deMu.Unlock()
+
+	if !s.HasDE(pubDE) {
+		return false, nil
+	}
+	if err := s.DeleteDE(pubDE); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// ConsumeDE atomically retrieves and deletes the private (d, E) for the given public (D, E),
+// guaranteeing each nonce pair can be used at most once.
+func (s *Store) ConsumeDE(pubDE types.DE) (DE, error) {
+	s.deMu.Lock()
+	defer s.deMu.Unlock()
+
+	privDE, err := s.GetDE(pubDE)
+	if err != nil {
+		return DE{}, err
+	}
+
+	if err := s.DeleteDE(pubDE); err != nil {
+		return DE{}, err
+	}
+
+	return privDE, nil
 }

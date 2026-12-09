@@ -234,7 +234,8 @@ func GetExecutable(c *Context, l *Logger, hash string) ([]byte, error) {
 		l.Debug(":card_file_box: Found data source hash: %s in cache file", hash)
 	}
 
-	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:32])
+	previewLen := min(len(resValue), 32)
+	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:previewLen])
 	return resValue, nil
 }
 
@@ -270,7 +271,9 @@ func GetRequest(c *Context, l *Logger, id types.RequestID) (types.Request, error
 func abciQuery(c *Context, l *Logger, path string, data []byte) (*ctypes.ResultABCIQuery, error) {
 	var lastErr error
 	for try := 0; try < int(c.maxTry); try++ {
-		res, err := c.client.ABCIQuery(context.Background(), path, data)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		res, err := c.client.ABCIQuery(ctx, path, data)
+		cancel()
 		if err != nil {
 			l.Debug(":skull: Failed to query on %s request with error: %s", path, err.Error())
 			lastErr = err

@@ -123,13 +123,14 @@ func (d *DeleteDE) deleteDE(pubDE types.DE) {
 	logger.Info(":delivery_truck: Removing DE")
 
 	// Remove DE from storage
-	err := d.context.Store.DeleteDE(pubDE)
+	deleted, err := d.context.Store.RemoveDE(pubDE)
 	if err != nil {
 		d.logger.Error(":cold_sweat: Failed to remove DE: %s", err)
 		return
 	}
-
-	metrics.DecOffChainDELeftGauge()
+	if deleted {
+		metrics.DecOffChainDELeftGauge()
+	}
 }
 
 // GetResponseReceivers returns the message response receivers of the worker.

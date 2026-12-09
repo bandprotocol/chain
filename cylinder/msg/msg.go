@@ -39,10 +39,11 @@ func NewRequest(reqType RequestType, id uint64, msg sdk.Msg, maxRetry uint64) Re
 // IncreaseRetry increases the retry count of the request and returns a new request.
 func (req Request) IncreaseRetry() Request {
 	return Request{
-		ReqType: req.ReqType,
-		ID:      req.ID,
-		Msg:     req.Msg,
-		Retry:   req.Retry + 1,
+		ReqType:  req.ReqType,
+		ID:       req.ID,
+		Msg:      req.Msg,
+		Retry:    req.Retry + 1,
+		MaxRetry: req.MaxRetry,
 	}
 }
 

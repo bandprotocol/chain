@@ -1,7 +1,9 @@
 package signing
 
 import (
+	"bytes"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	abci "github.com/cometbft/cometbft/abci/types"
@@ -116,17 +118,26 @@ func (s *Signing) handleSigning(sid tss.SigningID) {
 	}
 	metrics.IncIncomingSigningCount(uint64(signing.GroupID))
 
-	// Get private keys of DE
-	privDE, err := s.context.Store.GetDE(types.DE{
-		PubD: assignedMember.PubD,
-		PubE: assignedMember.PubE,
-	})
-	if err != nil {
-		logger.Error(":cold_sweat: Failed to get private DE from store: %s", err)
+	// Verify binding factor and group public nonce locally before consuming the DE
+	if err := verifySigningCommitment(signing, signingRes.SigningResult.CurrentSigningAttempt, assignedMember); err != nil {
+		logger.Error(":cold_sweat: Invalid signing commitment: %s", err)
 
 		metrics.IncProcessSigningFailureCount(uint64(signing.GroupID))
 		return
 	}
+
+	// Atomically consume private keys of DE so each nonce pair is used at most once
+	privDE, err := s.context.Store.ConsumeDE(types.DE{
+		PubD: assignedMember.PubD,
+		PubE: assignedMember.PubE,
+	})
+	if err != nil {
+		logger.Error(":cold_sweat: Failed to consume private DE from store: %s", err)
+
+		metrics.IncProcessSigningFailureCount(uint64(signing.GroupID))
+		return
+	}
+	metrics.DecOffChainDELeftGauge()
 
 	// Compute own private nonce
 	privNonce, err := tss.ComputeOwnPrivNonce(privDE.PrivD, privDE.PrivE, assignedMember.BindingFactor)
@@ -163,10 +174,11 @@ func (s *Signing) handleSigning(sid tss.SigningID) {
 	}
 
 	// Send MsgSigning
-	s.reqID += 1
+	// handleSigning runs in one goroutine per signing, so reqID must be updated atomically.
+	reqID := atomic.AddUint64(&s.reqID, 1)
 	s.context.MsgRequestCh <- msg.NewRequest(
 		msg.RequestTypeSubmitSignature,
-		s.reqID,
+		reqID,
 		types.NewMsgSubmitSignature(sid, group.MemberID, sig, s.context.Config.Granter),
 		3,
 	)
@@ -219,5 +231,54 @@ func (s *Signing) Stop() error {
 
 // GetResponseReceivers returns the message response receivers of the worker.
 func (s *Signing) GetResponseReceivers() []*msg.ResponseReceiver {
+	return nil
+}
+
+// verifySigningCommitment recomputes the commitment, own binding factor, and group public nonce
+// from the assigned members and verifies they match the queried signing parameters.
+func verifySigningCommitment(
+	signing types.Signing,
+	attempt *types.SigningAttempt,
+	ownMember types.AssignedMember,
+) error {
+	if attempt == nil {
+		return fmt.Errorf("signing %d has no current attempt", signing.ID)
+	}
+
+	assignedMembers := types.AssignedMembers(attempt.AssignedMembers)
+	commitment, err := tss.ComputeCommitment(
+		assignedMembers.MemberIDs(),
+		assignedMembers.PubDs(),
+		assignedMembers.PubEs(),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to compute commitment: %w", err)
+	}
+
+	pubNonces := make([]tss.Point, 0, len(assignedMembers))
+	for _, am := range assignedMembers {
+		bf, err := tss.ComputeOwnBindingFactor(am.MemberID, signing.Message, commitment)
+		if err != nil {
+			return fmt.Errorf("failed to compute binding factor for member %d: %w", am.MemberID, err)
+		}
+		if am.MemberID == ownMember.MemberID && !bytes.Equal(bf, ownMember.BindingFactor) {
+			return fmt.Errorf("binding factor mismatch for member %d", am.MemberID)
+		}
+
+		pubNonce, err := tss.ComputeOwnPubNonce(am.PubD, am.PubE, bf)
+		if err != nil {
+			return fmt.Errorf("failed to compute public nonce for member %d: %w", am.MemberID, err)
+		}
+		pubNonces = append(pubNonces, pubNonce)
+	}
+
+	groupPubNonce, err := tss.SumPoints(pubNonces...)
+	if err != nil {
+		return fmt.Errorf("failed to sum public nonces: %w", err)
+	}
+	if !bytes.Equal(groupPubNonce, signing.GroupPubNonce) {
+		return fmt.Errorf("group public nonce mismatch for signing %d", signing.ID)
+	}
+
 	return nil
 }

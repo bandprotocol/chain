@@ -38,16 +38,16 @@ func handleTransaction(c *Context, l *Logger, tx abci.TxResult) {
 	events := tx.Result.Events
 	idStrs := GetEventValues(events, types.EventTypeRequest, types.AttributeKeyID)
 	for _, idStr := range idStrs {
-		id, err := strconv.Atoi(idStr)
+		id, err := strconv.ParseUint(idStr, 10, 64)
 		if err != nil {
 			l.Error(":cold_sweat: Failed to convert %s to integer with error: %s", c, idStr, err.Error())
-			return
+			continue
 		}
 
 		// If id is in pending requests list, then skip it.
-		if c.pendingRequests[types.RequestID(id)] {
+		if c.isPendingRequest(types.RequestID(id)) {
 			l.Debug(":eyes: Request is in pending list, then skip")
-			return
+			continue
 		}
 
 		go handleRequest(c, l, types.RequestID(id))
@@ -55,6 +55,7 @@ func handleTransaction(c *Context, l *Logger, tx abci.TxResult) {
 }
 
 func handleRequest(c *Context, l *Logger, id types.RequestID) {
+	defer c.deletePendingRequest(id)
 	l = l.With("rid", id)
 
 	req, err := GetRequest(c, l, id)
@@ -181,14 +182,13 @@ func handleRawRequest(
 
 	result, err := c.executor.Exec(exec, req.calldata, map[string]interface{}{
 		"BAND_CHAIN_ID":       vmsg.ChainID,
-		"BAND_DATA_SOURCE_ID": strconv.Itoa(int(vmsg.DataSourceID)),
+		"BAND_DATA_SOURCE_ID": strconv.FormatUint(uint64(vmsg.DataSourceID), 10),
 		"BAND_VALIDATOR":      vmsg.Validator,
-		"BAND_REQUEST_ID":     strconv.Itoa(int(vmsg.RequestID)),
-		"BAND_EXTERNAL_ID":    strconv.Itoa(int(vmsg.ExternalID)),
+		"BAND_REQUEST_ID":     strconv.FormatUint(uint64(vmsg.RequestID), 10),
+		"BAND_EXTERNAL_ID":    strconv.FormatUint(uint64(vmsg.ExternalID), 10),
 		"BAND_REPORTER":       hex.EncodeToString(pubkey.Bytes()),
 		"BAND_SIGNATURE":      sig,
 	})
-
 	if err != nil {
 		l.Error(":skull: Failed to execute data source script: %s", c, err.Error())
 		processingResultCh <- processingResult{

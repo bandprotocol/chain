@@ -148,6 +148,10 @@ func (s *Submitter) submitPrice(pricesSubmission SignalPriceSubmission, keyID st
 	since := time.Now()
 	gasAdjustment := s.gasAdjustStart
 	for i := uint64(0); i < s.broadcastMaxTry; i++ {
+		if i > 0 && s.pollingInterval > 0 {
+			time.Sleep(s.pollingInterval)
+		}
+
 		txResp, err := s.broadcastMsg(
 			key,
 			msgs,
@@ -228,6 +232,9 @@ func (s *Submitter) getAccountFromKey(key *keyring.Record) (client.Account, erro
 	if err != nil {
 		return nil, err
 	}
+	if accResp == nil || accResp.Account == nil {
+		return nil, fmt.Errorf("account response is empty for %s", addr.String())
+	}
 
 	var acc client.Account
 	registry := s.clientCtx.InterfaceRegistry
@@ -276,6 +283,14 @@ func (s *Submitter) broadcastMsg(
 	}
 
 	var res *sdk.TxResponse
+	broadcastWait := s.broadcastTimeout
+	if broadcastWait <= 0 {
+		broadcastWait = 30 * time.Second
+	}
+	timer := time.NewTimer(broadcastWait)
+	defer timer.Stop()
+
+broadcastLoop:
 	for range s.clients {
 		select {
 		case currentResult := <-resultsCh:
@@ -286,6 +301,11 @@ func (s *Submitter) broadcastMsg(
 			res = currentResult
 		case err = <-failureCh:
 			continue
+		case <-timer.C:
+			if err == nil {
+				err = fmt.Errorf("broadcast timed out after %s", broadcastWait)
+			}
+			break broadcastLoop
 		}
 	}
 
@@ -342,6 +362,14 @@ func (s *Submitter) buildSignedTx(
 	}
 
 	maxGas := uint64(0)
+	simWait := s.broadcastTimeout
+	if simWait <= 0 {
+		simWait = 30 * time.Second
+	}
+	simTimer := time.NewTimer(simWait)
+	defer simTimer.Stop()
+
+simLoop:
 	for range s.clients {
 		select {
 		case gas := <-gasCh:
@@ -350,6 +378,11 @@ func (s *Submitter) buildSignedTx(
 			}
 		case err = <-errCh:
 			continue
+		case <-simTimer.C:
+			if err == nil {
+				err = fmt.Errorf("gas simulation timed out after %s", simWait)
+			}
+			break simLoop
 		}
 	}
 

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+* (daemons) Improve reliability and concurrency handling in `grogu`, `cylinder`, and `yoda`
 * (oracle) Tighten request and data source parameter validation
 * (tunnel) Validate signal ID length
 * (bump) Use go-owasm v0.3.3

@@ -84,10 +84,11 @@ func calculateAssignedTime(
 	dpStart uint64,
 	dpOffset uint64,
 ) time.Time {
-	hashed := sha256.Sum256(append(valAddr.Bytes(), sdk.Uint64ToBigEndian(uint64(timestamp))...))
-	offset := sdk.BigEndianToUint64(
-		hashed[:],
-	)%dpOffset + dpStart
+	offset := dpStart
+	if dpOffset > 0 {
+		hashed := sha256.Sum256(append(valAddr.Bytes(), sdk.Uint64ToBigEndian(uint64(timestamp))...))
+		offset += sdk.BigEndianToUint64(hashed[:]) % dpOffset
+	}
 	timeOffset := interval * int64(offset) / 100
 
 	return time.Unix(timestamp+timeOffset, 0)

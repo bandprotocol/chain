@@ -1,6 +1,9 @@
 package querier
 
 import (
+	"fmt"
+	"time"
+
 	rpcclient "github.com/cometbft/cometbft/rpc/client"
 
 	"github.com/cosmos/cosmos-sdk/client"
@@ -37,12 +40,20 @@ func (q *TxQuerier) QueryTx(hash string) (*types.TxResponse, error) {
 	}
 
 	var err error
+	timer := time.NewTimer(defaultQueryTimeout)
+	defer timer.Stop()
+
 	for range q.clientCtxs {
 		select {
 		case res := <-resultCh:
 			return res, nil
 		case err = <-failureCh:
 			continue
+		case <-timer.C:
+			if err != nil {
+				return nil, err
+			}
+			return nil, fmt.Errorf("tx query timed out after %s", defaultQueryTimeout)
 		}
 	}
 
