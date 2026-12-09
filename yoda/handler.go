@@ -196,22 +196,14 @@ func handleRawRequest(
 			err:       err,
 		}
 		return
-	}
-
-	output := result.Output
-	code := result.Code
-	maxReportDataSize := GetMaxReportDataSize(c, l)
-	if uint64(len(output)) > maxReportDataSize {
-		l.Error(":warning: Data source output size %d exceeds max report size %d", c, len(output), maxReportDataSize)
-		output = []byte("OUTPUT_TOO_LARGE")
-		code = 255
-	}
-	l.Debug(
-		":sparkles: Query data done with calldata: %q, result: %q, exitCode: %d",
-		req.calldata, output, code,
-	)
-	processingResultCh <- processingResult{
-		rawReport: types.NewRawReport(req.externalID, code, output),
-		version:   result.Version,
+	} else {
+		l.Debug(
+			":sparkles: Query data done with calldata: %q, result: %q, exitCode: %d",
+			req.calldata, result.Output, result.Code,
+		)
+		processingResultCh <- processingResult{
+			rawReport: types.NewRawReport(req.externalID, result.Code, result.Output),
+			version:   result.Version,
+		}
 	}
 }

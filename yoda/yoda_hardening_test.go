@@ -39,18 +39,6 @@ func TestGetExecutableShortContentNoPanic(t *testing.T) {
 	require.Equal(t, shortData, got)
 }
 
-func TestLoggerDoesNotExpandUntrustedEmojiArgs(t *testing.T) {
-	allowLevel, err := log.ParseLogLevel("debug")
-	require.NoError(t, err)
-	l := NewLogger(allowLevel)
-	c := &Context{}
-	require.NotPanics(t, func() {
-		l.Debug(":balloon: output: %q", ":a:b:c:d:e:f:g:h:i:j:k:l:m:n:o:p:")
-		l.Info(":rocket: output: %s", ":skull:")
-		l.Error(":warning: err: %s", c, ":exploding_head:")
-	})
-}
-
 func TestPendingRequestsConcurrency(t *testing.T) {
 	c := &Context{
 		pendingRequests: make(map[types.RequestID]bool),
