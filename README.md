@@ -45,7 +45,7 @@ We recommend the following for running a BandChain Validator:
 
 **Step 1. Install Golang**
 
-Go v1.24+ or higher is required for BandChain.
+Go v1.26+ or higher is required for BandChain.
 
 If you haven't already, install Golang by following the [official docs](https://golang.org/doc/install). Make sure that your GOPATH and GOBIN environment variables are properly set up.
 
@@ -68,7 +68,7 @@ name: bandchain
 server_name: bandd
 version: 3.1.0
 build_tags: netgo,ledger
-go: go version go1.24.2 darwin/amd64
+go: go version go1.26.12 darwin/amd64
 build_deps:
 ...
 ```

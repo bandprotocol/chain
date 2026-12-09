@@ -5,7 +5,7 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/codec"
-	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
+	codectestutil "github.com/cosmos/cosmos-sdk/codec/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	simtypes "github.com/cosmos/cosmos-sdk/types/simulation"
 	"github.com/cosmos/cosmos-sdk/x/auth/tx"
@@ -496,7 +496,10 @@ func BuildOperationInput(
 	sk types.StakingKeeper,
 	deposit sdk.Coins,
 ) simulation.OperationInput {
-	interfaceRegistry := codectypes.NewInterfaceRegistry()
+	interfaceRegistry := codectestutil.CodecOptions{
+		AccAddressPrefix: sdk.GetConfig().GetBech32AccountAddrPrefix(),
+		ValAddressPrefix: sdk.GetConfig().GetBech32ValidatorAddrPrefix(),
+	}.NewInterfaceRegistry()
 	txConfig := tx.NewTxConfig(codec.NewProtoCodec(interfaceRegistry), tx.DefaultSignModes)
 	return simulation.OperationInput{
 		R:               r,

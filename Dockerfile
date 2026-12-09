@@ -1,4 +1,4 @@
-FROM golang:1.24.2-bookworm
+FROM golang:1.26.12-bookworm
 
 WORKDIR /chain
 COPY . /chain

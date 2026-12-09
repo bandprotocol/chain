@@ -76,7 +76,7 @@ func (t Tunnel) GetRouteValue() (RouteI, error) {
 	if !ok {
 		return nil, sdkerrors.ErrInvalidType.Wrapf(
 			"expected %T, got %T",
-			(RouteI)(nil),
+			RouteI(nil),
 			t.Route.GetCachedValue(),
 		)
 	}

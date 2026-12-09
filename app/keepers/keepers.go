@@ -569,8 +569,7 @@ func initParamsKeeper(
 		WithKeyTable(stakingtypes.ParamKeyTable()) //nolint: staticcheck // SA1019
 	paramsKeeper.Subspace(banktypes.ModuleName).
 		WithKeyTable(banktypes.ParamKeyTable()) //nolint: staticcheck // SA1019
-	paramsKeeper.Subspace(minttypes.ModuleName).
-		WithKeyTable(minttypes.ParamKeyTable()) //nolint: staticcheck // SA1019
+	paramsKeeper.Subspace(minttypes.ModuleName)
 	paramsKeeper.Subspace(distrtypes.ModuleName).
 		WithKeyTable(distrtypes.ParamKeyTable()) //nolint: staticcheck // SA1019
 	paramsKeeper.Subspace(slashingtypes.ModuleName).
