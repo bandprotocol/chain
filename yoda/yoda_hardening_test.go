@@ -52,7 +52,8 @@ func TestPendingRequestsConcurrency(t *testing.T) {
 			defer wg.Done()
 			c.setPendingRequest(id)
 			_ = c.isPendingRequest(id)
-			c.deletePendingRequest(id)
+			require.True(t, c.consumePendingRequest(id))
+			require.False(t, c.consumePendingRequest(id))
 		}()
 	}
 	wg.Wait()

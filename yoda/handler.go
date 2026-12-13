@@ -44,8 +44,8 @@ func handleTransaction(c *Context, l *Logger, tx abci.TxResult) {
 			continue
 		}
 
-		// If id is in pending requests list, then skip it.
-		if c.isPendingRequest(types.RequestID(id)) {
+		// If id is in pending requests list, consume and skip the duplicate startup event.
+		if c.consumePendingRequest(types.RequestID(id)) {
 			l.Debug(":eyes: Request is in pending list, then skip")
 			continue
 		}
@@ -55,7 +55,6 @@ func handleTransaction(c *Context, l *Logger, tx abci.TxResult) {
 }
 
 func handleRequest(c *Context, l *Logger, id types.RequestID) {
-	defer c.deletePendingRequest(id)
 	l = l.With("rid", id)
 
 	req, err := GetRequest(c, l, id)

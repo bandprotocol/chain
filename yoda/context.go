@@ -100,8 +100,12 @@ func (c *Context) setPendingRequest(id types.RequestID) {
 	c.pendingRequests[id] = true
 }
 
-func (c *Context) deletePendingRequest(id types.RequestID) {
+func (c *Context) consumePendingRequest(id types.RequestID) bool {
 	c.pendingRequestsMu.Lock()
 	defer c.pendingRequestsMu.Unlock()
-	delete(c.pendingRequests, id)
+	if c.pendingRequests[id] {
+		delete(c.pendingRequests, id)
+		return true
+	}
+	return false
 }
