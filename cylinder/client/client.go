@@ -322,6 +322,11 @@ func (c *Client) BroadcastAndConfirm(
 					try,
 					err.Error(),
 				)
+				// Never re-sign and re-broadcast MsgSubmitDEs with a new sequence after CheckTx
+				// accepted it, to avoid enqueuing duplicate (PubD, PubE) nonces on chain.
+				if containsSubmitDEs(msgs) {
+					return nil, err
+				}
 				continue
 			}
 
@@ -445,4 +450,19 @@ func queryWithRetry[T any, I any](
 	}
 
 	return res, err
+}
+
+func containsSubmitDEs(msgs []sdk.Msg) bool {
+	for _, m := range msgs {
+		switch m := m.(type) {
+		case *tsstypes.MsgSubmitDEs:
+			return true
+		case *authz.MsgExec:
+			inner, err := m.GetMessages()
+			if err == nil && containsSubmitDEs(inner) {
+				return true
+			}
+		}
+	}
+	return false
 }
