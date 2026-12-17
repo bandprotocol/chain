@@ -2,8 +2,21 @@
 
 ## [Unreleased]
 
+* (bump) Use cosmos-sdk v0.53.9, CometBFT v0.38.27, and Go 1.26.12, and add v3_2 upgrade handler
 * (oracle) Tighten request and data source parameter validation
 * (tunnel) Validate signal ID length
+
+## [v3.1.7](https://github.com/bandprotocol/chain/releases/tag/v3.1.7)
+
+* (bump) Use CometBFT v0.38.27 and Go 1.25.14
+* (ante) Tighten timeout_height validation in CheckTx/ReCheckTx
+
+## [v3.1.6](https://github.com/bandprotocol/chain/releases/tag/v3.1.6)
+
+* (chain) Refine mempool size accounting, tx matching, and filecache key checks
+
+## [v3.1.5](https://github.com/bandprotocol/chain/releases/tag/v3.1.5)
+
 * (bump) Use go-owasm v0.3.3
 * (restake) Apply the locked-power check only within a transaction context
 * (mempool) Ignore authz MsgExec with no inner messages in lane matching

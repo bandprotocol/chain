@@ -1,4 +1,4 @@
-package v3_rc4_test
+package v3_2_test
 
 import (
 	"testing"
@@ -12,13 +12,11 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 
 	band "github.com/bandprotocol/chain/v3/app"
 	"github.com/bandprotocol/chain/v3/app/upgrades"
-	"github.com/bandprotocol/chain/v3/app/upgrades/v3_rc4"
+	"github.com/bandprotocol/chain/v3/app/upgrades/v3_2"
 	bandtesting "github.com/bandprotocol/chain/v3/testing"
-	tunneltypes "github.com/bandprotocol/chain/v3/x/tunnel/types"
 )
 
 type UpgradeTestSuite struct {
@@ -33,17 +31,11 @@ func TestKeeperTestSuite(t *testing.T) {
 }
 
 func (s *UpgradeTestSuite) SetupTest() {
-	bandtesting.SetCustomUpgrades([]upgrades.Upgrade{v3_rc4.Upgrade})
+	bandtesting.SetCustomUpgrades([]upgrades.Upgrade{v3_2.Upgrade})
 
 	dir := testutil.GetTempDir(s.T())
 	s.app = bandtesting.SetupWithCustomHome(false, dir)
 	s.ctx = s.app.BaseApp.NewUncachedContext(false, cmtproto.Header{})
-
-	// Activate validators
-	for _, v := range bandtesting.Validators {
-		err := s.app.OracleKeeper.Activate(s.ctx, v.ValAddress)
-		s.Require().NoError(err)
-	}
 
 	_, err := s.app.FinalizeBlock(&abci.RequestFinalizeBlock{Height: s.app.LastBlockHeight() + 1})
 	s.Require().NoError(err)
@@ -51,36 +43,23 @@ func (s *UpgradeTestSuite) SetupTest() {
 	s.Require().NoError(err)
 }
 
-// TestUpgrade ensures the test that does not error out.
+// TestUpgrade ensures the upgrade handler runs without error.
 func (s *UpgradeTestSuite) TestUpgrade() {
-	preUpgradeChecks(s)
-
 	upgradeHeight := int64(2)
-	s.ConfirmUpgradeSucceeded(v3_rc4.UpgradeName, upgradeHeight)
-
-	postUpgradeChecks(s)
-}
-
-func preUpgradeChecks(s *UpgradeTestSuite) {
-}
-
-func postUpgradeChecks(s *UpgradeTestSuite) {
-	// Verify changes made by the upgrade
-	acc, perms := s.app.AccountKeeper.GetModuleAccountAndPermissions(s.ctx, tunneltypes.ModuleName)
-	s.Require().NotNil(acc)
-	s.Require().Contains(acc.GetPermissions(), authtypes.Minter)
-	s.Require().Equal(perms, acc.GetPermissions())
-	s.Require().Equal(acc.HasPermission(authtypes.Minter), true)
-}
-
-func (s *UpgradeTestSuite) ConfirmUpgradeSucceeded(upgradeName string, upgradeHeight int64) {
-	plan := upgradetypes.Plan{Name: upgradeName, Height: upgradeHeight}
+	plan := upgradetypes.Plan{Name: v3_2.UpgradeName, Height: upgradeHeight}
 	err := s.app.AppKeepers.UpgradeKeeper.ScheduleUpgrade(s.ctx, plan)
 	s.Require().NoError(err)
 	_, err = s.app.AppKeepers.UpgradeKeeper.GetUpgradePlan(s.ctx)
 	s.Require().NoError(err)
 
 	s.ctx = s.ctx.WithBlockHeight(upgradeHeight)
-	_, err = s.app.FinalizeBlock(&abci.RequestFinalizeBlock{Height: s.ctx.BlockHeight()})
+	_, err = s.app.FinalizeBlock(&abci.RequestFinalizeBlock{Height: upgradeHeight})
 	s.Require().NoError(err)
+
+	// the plan is cleared once the handler has run
+	_, err = s.app.AppKeepers.UpgradeKeeper.GetUpgradePlan(s.ctx)
+	s.Require().ErrorIs(err, upgradetypes.ErrNoUpgradePlanFound)
+
+	// unordered transactions stay disabled
+	s.Require().False(s.app.AppKeepers.AccountKeeper.UnorderedTransactionsEnabled())
 }

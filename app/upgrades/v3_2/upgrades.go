@@ -1,4 +1,4 @@
-package v3_rc3
+package v3_2
 
 import (
 	"context"
@@ -14,24 +14,10 @@ import (
 func CreateUpgradeHandler(
 	mm *module.Manager,
 	configurator module.Configurator,
-	keepers *keepers.AppKeepers,
+	_ *keepers.AppKeepers,
 ) upgradetypes.UpgradeHandler {
 	return func(c context.Context, _ upgradetypes.Plan, fromVM module.VersionMap) (module.VersionMap, error) {
 		ctx := sdk.UnwrapSDKContext(c)
-
-		vm, err := mm.RunMigrations(ctx, configurator, fromVM)
-		if err != nil {
-			return nil, err
-		}
-
-		oracleParams := keepers.OracleKeeper.GetParams(ctx)
-		oracleParams.MaxCalldataSize = 512
-		oracleParams.MaxReportDataSize = 512
-		err = keepers.OracleKeeper.SetParams(ctx, oracleParams)
-		if err != nil {
-			return nil, err
-		}
-
-		return vm, nil
+		return mm.RunMigrations(ctx, configurator, fromVM)
 	}
 }
