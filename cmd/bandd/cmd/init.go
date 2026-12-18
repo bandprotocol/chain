@@ -199,7 +199,7 @@ func InitCmd(defaultNodeHome string) *cobra.Command {
 	cmd.Flags().Bool(FlagRecover, false, "provide seed phrase to recover existing key instead of creating")
 	cmd.Flags().String(flags.FlagChainID, "", "genesis file chain-id, if left blank will be randomly created")
 	cmd.Flags().
-		String(FlagDefaultBondDenom, "", "genesis file default denomination, if left blank default value is 'stake'")
+		String(FlagDefaultBondDenom, "", "genesis file default denomination, if left blank default value is 'uband'")
 	cmd.Flags().Int64(flags.FlagInitHeight, 1, "specify the initial block height at genesis")
 
 	return cmd
