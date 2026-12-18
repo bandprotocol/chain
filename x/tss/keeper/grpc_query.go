@@ -25,7 +25,7 @@ func NewQueryServer(k *Keeper) types.QueryServer {
 }
 
 // Counts queries the number of data sources, oracle scripts, and requests.
-func (q queryServer) Counts(c context.Context, req *types.QueryCountsRequest) (*types.QueryCountsResponse, error) {
+func (q queryServer) Counts(c context.Context, _ *types.QueryCountsRequest) (*types.QueryCountsResponse, error) {
 	ctx := sdk.UnwrapSDKContext(c)
 	return &types.QueryCountsResponse{
 		GroupCount:   q.k.GetGroupCount(ctx),
@@ -54,16 +54,19 @@ func (q queryServer) Groups(goCtx context.Context, req *types.QueryGroupsRequest
 	store := ctx.KVStore(q.k.storeKey)
 	groupStore := prefix.NewStore(store, types.GroupStoreKeyPrefix)
 
-	filteredGroups, pageRes, err := query.GenericFilteredPaginate(
-		q.k.cdc,
-		groupStore,
-		req.Pagination,
-		func(key []byte, g *types.Group) (*types.GroupResult, error) {
-			return q.k.GetGroupResponse(ctx, g.ID)
-		}, func() *types.Group {
-			return &types.Group{}
-		},
-	)
+	var filteredGroups []*types.GroupResult
+	pageRes, err := query.Paginate(groupStore, req.Pagination, func(_ []byte, value []byte) error {
+		var g types.Group
+		if err := q.k.cdc.Unmarshal(value, &g); err != nil {
+			return err
+		}
+		groupRes, err := q.k.GetGroupResponse(ctx, g.ID)
+		if err != nil {
+			return err
+		}
+		filteredGroups = append(filteredGroups, groupRes)
+		return nil
+	})
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -259,16 +262,19 @@ func (q queryServer) Signings(
 	store := ctx.KVStore(q.k.storeKey)
 	signingStore := prefix.NewStore(store, types.SigningStoreKeyPrefix)
 
-	filteredSignings, pageRes, err := query.GenericFilteredPaginate(
-		q.k.cdc,
-		signingStore,
-		req.Pagination,
-		func(key []byte, s *types.Signing) (*types.SigningResult, error) {
-			return q.k.GetSigningResult(ctx, s.ID)
-		}, func() *types.Signing {
-			return &types.Signing{}
-		},
-	)
+	var filteredSignings []*types.SigningResult
+	pageRes, err := query.Paginate(signingStore, req.Pagination, func(_ []byte, value []byte) error {
+		var s types.Signing
+		if err := q.k.cdc.Unmarshal(value, &s); err != nil {
+			return err
+		}
+		signingRes, err := q.k.GetSigningResult(ctx, s.ID)
+		if err != nil {
+			return err
+		}
+		filteredSignings = append(filteredSignings, signingRes)
+		return nil
+	})
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

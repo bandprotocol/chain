@@ -131,7 +131,7 @@ func GetTxCmdActivate() *cobra.Command {
 				return err
 			}
 
-			groupIDs, err := getActivatingGroupIDs(clientCtx)
+			groupIDs, err := getActivatingGroupIDs(cmd.Context(), clientCtx)
 			if err != nil {
 				return err
 			}
@@ -156,12 +156,19 @@ func GetTxCmdActivate() *cobra.Command {
 }
 
 // getActivatingGroupIDs returns the group IDs that the sender should activate.
-func getActivatingGroupIDs(clientCtx client.Context) ([]tss.GroupID, error) {
+func getActivatingGroupIDs(ctx context.Context, clientCtx client.Context) ([]tss.GroupID, error) {
+	if clientCtx.Offline || clientCtx.Client == nil {
+		return nil, fmt.Errorf("RPC client is not configured; cannot query activating groups in offline mode")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
 	queryClient := types.NewQueryClient(clientCtx)
 
 	// Get the member information in both current and incoming group.
 	memberResp, err := queryClient.Member(
-		context.Background(),
+		ctx,
 		&types.QueryMemberRequest{
 			Address: clientCtx.GetFromAddress().String(),
 		},
@@ -175,14 +182,14 @@ func getActivatingGroupIDs(clientCtx client.Context) ([]tss.GroupID, error) {
 	}
 
 	// Get penalty duration from the params
-	paramResp, err := queryClient.Params(context.Background(), &types.QueryParamsRequest{})
+	paramResp, err := queryClient.Params(ctx, &types.QueryParamsRequest{})
 	if err != nil {
 		return nil, err
 	}
 	penaltyDuration := paramResp.Params.InactivePenaltyDuration
 
 	// Get the latest block time
-	status, err := clientCtx.Client.Status(context.Background())
+	status, err := clientCtx.Client.Status(ctx)
 	if err != nil {
 		return nil, err
 	}

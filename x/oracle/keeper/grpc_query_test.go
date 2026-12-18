@@ -5,20 +5,39 @@ import (
 	"encoding/hex"
 	"time"
 
+	"go.uber.org/mock/gomock"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/cosmos/cosmos-sdk/baseapp"
+	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
+	"github.com/cosmos/cosmos-sdk/x/authz"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	bandtesting "github.com/bandprotocol/chain/v3/testing"
 	"github.com/bandprotocol/chain/v3/x/oracle/keeper"
 	"github.com/bandprotocol/chain/v3/x/oracle/types"
 )
 
+func (suite *KeeperTestSuite) setupBondedActiveValidator(v ValidatorWithValAddress) {
+	bondedVal := v.Validator
+	bondedVal.Status = stakingtypes.Bonded
+	suite.stakingKeeper.EXPECT().
+		Validator(gomock.Any(), v.Address).
+		Return(bondedVal, nil).
+		AnyTimes()
+	err := suite.oracleKeeper.Activate(suite.ctx, v.Address)
+	suite.Require().NoError(err)
+}
+
 // -----------------------------------------
 // --- Test for QueryRequestVerification ---
 // -----------------------------------------
 
 func (suite *KeeperTestSuite) TestRequestVerificationValid() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -61,6 +80,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationValid() {
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedRequestIDNotExist() {
+	suite.setupBondedActiveValidator(validators[0])
 	querier := suite.queryClient
 	require := suite.Require()
 
@@ -91,6 +111,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationFailedRequestIDNotExist() {
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationInDelayRange() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -131,6 +152,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationInDelayRange() {
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedExceedDelayRange() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -163,6 +185,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationFailedExceedDelayRange() {
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedDataSourceIDNotMatch() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -347,6 +370,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationFailedReporterUnauthorized(
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedUnselectedValidator() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -385,6 +409,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationFailedUnselectedValidator()
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedNoDataSourceFound() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -421,6 +446,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationFailedNoDataSourceFound() {
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedValidatorAlreadyReported() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	querier := suite.queryClient
 	require := suite.Require()
@@ -466,6 +492,7 @@ func (suite *KeeperTestSuite) TestRequestVerificationFailedValidatorAlreadyRepor
 }
 
 func (suite *KeeperTestSuite) TestRequestVerificationFailedRequestAlreadyExpired() {
+	suite.setupBondedActiveValidator(validators[0])
 	ctx := suite.ctx
 	require := suite.Require()
 	k := suite.oracleKeeper
@@ -721,4 +748,191 @@ func (suite *KeeperTestSuite) TestPendingRequestsSuccess() {
 
 	require.Equal(&types.QueryPendingRequestsResponse{RequestIDs: []uint64{3}}, r)
 	require.NoError(err)
+}
+
+func (suite *KeeperTestSuite) TestRequestVerificationValidation() {
+	ctx := suite.ctx
+	require := suite.Require()
+	k := suite.oracleKeeper
+	querier := suite.queryClient
+
+	signReq := func(req *types.QueryRequestVerificationRequest, valAddr sdk.ValAddress) {
+		rv := types.NewRequestVerification(
+			req.ChainId,
+			valAddr,
+			types.RequestID(req.RequestId),
+			types.ExternalID(req.ExternalId),
+			types.DataSourceID(req.DataSourceId),
+		)
+		sig, err := reporterPrivKey.Sign(rv.GetSignBytes())
+		require.NoError(err)
+		req.Signature = sig
+	}
+
+	unconfirmedReqID := k.GetRequestCount(ctx) + 1
+
+	suite.Run("non-bonded validator rejected on unconfirmed request", func() {
+		suite.stakingKeeper.EXPECT().
+			Validator(gomock.Any(), validators[0].Address).
+			Return(validators[0].Validator, nil).
+			Times(1)
+
+		req := &types.QueryRequestVerificationRequest{
+			ChainId:      ctx.ChainID(),
+			Validator:    validators[0].Address.String(),
+			RequestId:    unconfirmedReqID,
+			ExternalId:   1,
+			DataSourceId: 1,
+			Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+			MaxDelay:     5,
+		}
+		signReq(req, validators[0].Address)
+
+		res, err := querier.RequestVerification(context.Background(), req)
+		require.Nil(res)
+		require.Error(err)
+		require.Equal(codes.PermissionDenied, status.Code(err))
+		require.Contains(err.Error(), "is not a bonded validator")
+	})
+
+	suite.Run("inactive oracle validator rejected on unconfirmed request", func() {
+		bondedVal := validators[0].Validator
+		bondedVal.Status = stakingtypes.Bonded
+		suite.stakingKeeper.EXPECT().
+			Validator(gomock.Any(), validators[0].Address).
+			Return(bondedVal, nil).
+			Times(1)
+
+		req := &types.QueryRequestVerificationRequest{
+			ChainId:      ctx.ChainID(),
+			Validator:    validators[0].Address.String(),
+			RequestId:    unconfirmedReqID,
+			ExternalId:   1,
+			DataSourceId: 1,
+			Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+			MaxDelay:     5,
+		}
+		signReq(req, validators[0].Address)
+
+		res, err := querier.RequestVerification(context.Background(), req)
+		require.Nil(res)
+		require.Error(err)
+		require.Equal(codes.PermissionDenied, status.Code(err))
+		require.Contains(err.Error(), "is not an active oracle validator")
+	})
+
+	suite.Run("already-assigned validator can still verify existing request if later inactive", func() {
+		k.SetRequest(ctx, types.RequestID(1), defaultRequest())
+		k.SetRequestCount(ctx, 1)
+		k.SetValidatorStatus(ctx, validators[0].Address, types.NewValidatorStatus(false, time.Time{}))
+		req := &types.QueryRequestVerificationRequest{
+			ChainId:      ctx.ChainID(),
+			Validator:    validators[0].Address.String(),
+			RequestId:    1,
+			ExternalId:   1,
+			DataSourceId: 1,
+			Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+			MaxDelay:     5,
+		}
+		signReq(req, validators[0].Address)
+
+		res, err := querier.RequestVerification(context.Background(), req)
+		require.NoError(err)
+		require.NotNil(res)
+		require.False(res.IsDelay)
+	})
+
+	// Activate and mock bonded for remaining subtests
+	suite.setupBondedActiveValidator(validators[0])
+
+	suite.Run("non-existent data source rejected", func() {
+		req := &types.QueryRequestVerificationRequest{
+			ChainId:      ctx.ChainID(),
+			Validator:    validators[0].Address.String(),
+			RequestId:    1,
+			ExternalId:   1,
+			DataSourceId: 99999,
+			Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+			MaxDelay:     5,
+		}
+		signReq(req, validators[0].Address)
+
+		res, err := querier.RequestVerification(context.Background(), req)
+		require.Nil(res)
+		require.Error(err)
+		require.Equal(codes.NotFound, status.Code(err))
+		require.Contains(err.Error(), "data source with ID 99999 does not exist")
+	})
+
+	suite.Run("max delay exceeding cap rejected", func() {
+		req := &types.QueryRequestVerificationRequest{
+			ChainId:      ctx.ChainID(),
+			Validator:    validators[0].Address.String(),
+			RequestId:    1000,
+			ExternalId:   1,
+			DataSourceId: 1,
+			Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+			MaxDelay:     101,
+		}
+		signReq(req, validators[0].Address)
+
+		res, err := querier.RequestVerification(context.Background(), req)
+		require.Nil(res)
+		require.Error(err)
+		require.Equal(codes.InvalidArgument, status.Code(err))
+		require.Contains(err.Error(), "exceeds maximum allowed")
+	})
+
+	suite.Run("request id below request count returns not found", func() {
+		k.SetRequestCount(ctx, 10)
+		req := &types.QueryRequestVerificationRequest{
+			ChainId:      ctx.ChainID(),
+			Validator:    validators[0].Address.String(),
+			RequestId:    2,
+			ExternalId:   1,
+			DataSourceId: 1,
+			Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+			MaxDelay:     100,
+		}
+		signReq(req, validators[0].Address)
+
+		res, err := querier.RequestVerification(context.Background(), req)
+		require.Nil(res)
+		require.Error(err)
+		require.Equal(codes.NotFound, status.Code(err))
+		require.Contains(err.Error(), "unable to get request from chain")
+	})
+}
+
+func (suite *KeeperTestSuite) TestQueryReportersNilExpiration() {
+	require := suite.Require()
+
+	authorization, err := codectypes.NewAnyWithValue(
+		authz.NewGenericAuthorization(sdk.MsgTypeURL(&types.MsgReportData{})),
+	)
+	require.NoError(err)
+
+	suite.authzKeeper.EXPECT().
+		GranterGrants(gomock.Any(), &authz.QueryGranterGrantsRequest{
+			Granter: sdk.AccAddress(validators[2].Address).String(),
+		}).
+		Return(&authz.QueryGranterGrantsResponse{
+			Grants: []*authz.GrantAuthorization{
+				{
+					Granter:       sdk.AccAddress(validators[2].Address).String(),
+					Grantee:       reporterAddr.String(),
+					Authorization: authorization,
+					Expiration:    nil,
+				},
+			},
+		}, nil).
+		Times(1)
+
+	res, err := suite.queryClient.Reporters(context.Background(), &types.QueryReportersRequest{
+		ValidatorAddress: validators[2].Address.String(),
+	})
+	require.NoError(err)
+	require.Equal(&types.QueryReportersResponse{
+		Reporter: []string{reporterAddr.String()},
+	}, res)
 }
