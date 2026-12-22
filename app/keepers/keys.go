@@ -27,6 +27,7 @@ import (
 	bandtsstypes "github.com/bandprotocol/chain/v3/x/bandtss/types"
 	feedstypes "github.com/bandprotocol/chain/v3/x/feeds/types"
 	globalfeetypes "github.com/bandprotocol/chain/v3/x/globalfee/types"
+	liquidtypes "github.com/bandprotocol/chain/v3/x/liquid/types"
 	oracletypes "github.com/bandprotocol/chain/v3/x/oracle/types"
 	restaketypes "github.com/bandprotocol/chain/v3/x/restake/types"
 	rollingseedtypes "github.com/bandprotocol/chain/v3/x/rollingseed/types"
@@ -60,6 +61,7 @@ func (appKeepers *AppKeepers) GenerateKeys() {
 		globalfeetypes.StoreKey,
 		ibcfeetypes.StoreKey,
 		restaketypes.StoreKey,
+		liquidtypes.StoreKey,
 		feedstypes.StoreKey,
 		bandtsstypes.StoreKey,
 		tsstypes.StoreKey,

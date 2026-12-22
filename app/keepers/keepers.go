@@ -75,6 +75,8 @@ import (
 	feedstypes "github.com/bandprotocol/chain/v3/x/feeds/types"
 	globalfeekeeper "github.com/bandprotocol/chain/v3/x/globalfee/keeper"
 	globalfeetypes "github.com/bandprotocol/chain/v3/x/globalfee/types"
+	liquidkeeper "github.com/bandprotocol/chain/v3/x/liquid/keeper"
+	liquidtypes "github.com/bandprotocol/chain/v3/x/liquid/types"
 	"github.com/bandprotocol/chain/v3/x/oracle"
 	oraclekeeper "github.com/bandprotocol/chain/v3/x/oracle/keeper"
 	oracletypes "github.com/bandprotocol/chain/v3/x/oracle/types"
@@ -120,6 +122,7 @@ type AppKeepers struct {
 	ConsensusParamsKeeper consensusparamkeeper.Keeper
 	GlobalFeeKeeper       globalfeekeeper.Keeper
 	RestakeKeeper         restakekeeper.Keeper
+	LiquidKeeper          *liquidkeeper.Keeper
 	// IBC Keeper must be a pointer in the app, so we can SetRouter on it correctly
 	IBCKeeper      *ibckeeper.Keeper
 	ICAHostKeeper  icahostkeeper.Keeper
@@ -302,13 +305,27 @@ func NewAppKeeper(
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
 
+	// NOTE: LiquidKeeper must use the unwrapped BankKeeper. The wrapped one sends burned coins to the
+	// community pool, which would leave redeemed share tokens in circulation without any backing.
+	appKeepers.LiquidKeeper = liquidkeeper.NewKeeper(
+		appCodec,
+		runtime.NewKVStoreService(appKeepers.keys[liquidtypes.StoreKey]),
+		appKeepers.AccountKeeper,
+		appKeepers.BankKeeper,
+		appKeepers.StakingKeeper,
+		appKeepers.DistrKeeper,
+		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
+	)
+
 	// register the staking hooks
 	// NOTE: stakingKeeper above is passed by reference, so that it will contain these hooks
+	// NOTE: hooks stop at the first error, so the liquid hooks are last to not affect the other modules
 	appKeepers.StakingKeeper.SetHooks(
 		stakingtypes.NewMultiStakingHooks(
 			appKeepers.DistrKeeper.Hooks(),
 			appKeepers.SlashingKeeper.Hooks(),
 			appKeepers.RestakeKeeper.Hooks(),
+			appKeepers.LiquidKeeper.Hooks(),
 		),
 	)
 

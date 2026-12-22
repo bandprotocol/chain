@@ -58,6 +58,8 @@ import (
 	feedstypes "github.com/bandprotocol/chain/v3/x/feeds/types"
 	"github.com/bandprotocol/chain/v3/x/globalfee"
 	globalfeetypes "github.com/bandprotocol/chain/v3/x/globalfee/types"
+	"github.com/bandprotocol/chain/v3/x/liquid"
+	liquidtypes "github.com/bandprotocol/chain/v3/x/liquid/types"
 	"github.com/bandprotocol/chain/v3/x/oracle"
 	oracleclient "github.com/bandprotocol/chain/v3/x/oracle/client"
 	oracletypes "github.com/bandprotocol/chain/v3/x/oracle/types"
@@ -163,6 +165,7 @@ func appModules(
 		globalfee.NewAppModule(app.GlobalFeeKeeper),
 		ibcfee.NewAppModule(app.IBCFeeKeeper),
 		restake.NewAppModule(appCodec, app.RestakeKeeper),
+		liquid.NewAppModule(appCodec, app.LiquidKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper),
 		feeds.NewAppModule(appCodec, app.FeedsKeeper),
 		rollingseed.NewAppModule(appCodec, app.RollingseedKeeper),
 		tss.NewAppModule(appCodec, app.TSSKeeper),
@@ -276,6 +279,7 @@ func orderBeginBlockers() []string {
 		tsstypes.ModuleName,
 		bandtsstypes.ModuleName,
 		restaketypes.ModuleName,
+		liquidtypes.ModuleName,
 		feedstypes.ModuleName,
 		tunneltypes.ModuleName,
 		distrtypes.ModuleName,
@@ -320,6 +324,7 @@ func orderEndBlockers() []string {
 		tsstypes.ModuleName,
 		bandtsstypes.ModuleName,
 		restaketypes.ModuleName,
+		liquidtypes.ModuleName,
 		feedstypes.ModuleName,
 		tunneltypes.ModuleName,
 		ibcexported.ModuleName,
@@ -382,6 +387,7 @@ func orderInitBlockers() []string {
 		bandtsstypes.ModuleName,
 		globalfeetypes.ModuleName,
 		restaketypes.ModuleName,
+		liquidtypes.ModuleName,
 		feedstypes.ModuleName,
 		tunneltypes.ModuleName,
 	}
