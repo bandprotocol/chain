@@ -1,6 +1,7 @@
 package keepers
 
 import (
+	liquidtypes "github.com/cosmos/gaia/v29/x/liquid/types"
 	capabilitytypes "github.com/cosmos/ibc-go/modules/capability/types"
 	icahosttypes "github.com/cosmos/ibc-go/v8/modules/apps/27-interchain-accounts/host/types"
 	ibcfeetypes "github.com/cosmos/ibc-go/v8/modules/apps/29-fee/types"
@@ -60,6 +61,7 @@ func (appKeepers *AppKeepers) GenerateKeys() {
 		globalfeetypes.StoreKey,
 		ibcfeetypes.StoreKey,
 		restaketypes.StoreKey,
+		liquidtypes.StoreKey,
 		feedstypes.StoreKey,
 		bandtsstypes.StoreKey,
 		tsstypes.StoreKey,

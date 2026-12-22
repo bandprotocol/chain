@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	liquidtypes "github.com/cosmos/gaia/v29/x/liquid/types"
 	"github.com/cosmos/ibc-go/modules/capability"
 	capabilitytypes "github.com/cosmos/ibc-go/modules/capability/types"
 	icagenesistypes "github.com/cosmos/ibc-go/v8/modules/apps/27-interchain-accounts/genesis/types"
@@ -76,6 +77,7 @@ func NewDefaultGenesisState(cdc codec.Codec) GenesisState {
 	slashingGenesis := slashingtypes.DefaultGenesisState()
 	icaGenesis := icagenesistypes.DefaultGenesis()
 	globalfeeGenesis := globalfeetypes.DefaultGenesisState()
+	liquidGenesis := liquidtypes.DefaultGenesisState()
 	// Override the genesis parameters.
 	authGenesis.Params.TxSizeCostPerByte = 5
 	stakingGenesis.Params.BondDenom = denom
@@ -107,6 +109,9 @@ func NewDefaultGenesisState(cdc codec.Codec) GenesisState {
 		sdk.NewDecCoinFromDec(denom, math.LegacyNewDecWithPrec(25, 4)), // 0.0025uband
 	)
 
+	liquidGenesis.Params.GlobalLiquidStakingCap = math.LegacyNewDecWithPrec(25, 2) // 25%
+	liquidGenesis.Params.ValidatorLiquidStakingCap = math.LegacyOneDec()           // 100%
+
 	return GenesisState{
 		authtypes.ModuleName:         cdc.MustMarshalJSON(authGenesis),
 		genutiltypes.ModuleName:      genutil.AppModuleBasic{}.DefaultGenesis(cdc),
@@ -133,6 +138,7 @@ func NewDefaultGenesisState(cdc codec.Codec) GenesisState {
 		feedstypes.ModuleName:        feeds.AppModuleBasic{}.DefaultGenesis(cdc),
 		tunneltypes.ModuleName:       tunnel.AppModuleBasic{}.DefaultGenesis(cdc),
 		globalfeetypes.ModuleName:    cdc.MustMarshalJSON(globalfeeGenesis),
+		liquidtypes.ModuleName:       cdc.MustMarshalJSON(liquidGenesis),
 		restaketypes.ModuleName:      restake.AppModuleBasic{}.DefaultGenesis(cdc),
 	}
 }
