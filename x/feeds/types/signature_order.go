@@ -36,10 +36,15 @@ func (f *FeedsSignatureOrder) ValidateBasic() error {
 	signalIDs := make(map[string]struct{})
 
 	for _, id := range f.SignalIDs {
+		if err := ValidateSignalID(id); err != nil {
+			return err
+		}
+
 		// Check for duplicate signal IDs
 		if _, exists := signalIDs[id]; exists {
 			return ErrDuplicateSignalID.Wrapf("duplicate signal ID found: %s", id)
 		}
+		signalIDs[id] = struct{}{}
 	}
 
 	if _, ok := Encoder_name[int32(f.Encoder)]; !ok {

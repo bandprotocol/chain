@@ -60,6 +60,31 @@ func TestMsgSubmitSignalPrices_ValidateBasic(t *testing.T) {
 	msg = NewMsgSubmitSignalPrices(InvalidValidator, ValidTimestamp, ValidSignalPrices)
 	err = msg.ValidateBasic()
 	require.Error(t, err)
+
+	// NUL byte in SignalID rejected
+	msg = NewMsgSubmitSignalPrices(ValidValidator, ValidTimestamp, []SignalPrice{
+		{
+			Status:   SIGNAL_PRICE_STATUS_AVAILABLE,
+			SignalID: "\x00CS:BTC-USD",
+			Price:    100000,
+		},
+	})
+	err = msg.ValidateBasic()
+	require.ErrorIs(t, err, ErrInvalidSignal)
+}
+
+func TestFeedsSignatureOrder_ValidateBasic(t *testing.T) {
+	// Valid order
+	order := NewFeedSignatureOrder([]string{"CS:BTC-USD", "CS:ETH-USD"}, ENCODER_FIXED_POINT_ABI)
+	require.NoError(t, order.ValidateBasic())
+
+	// Duplicate signal IDs rejected
+	dupOrder := NewFeedSignatureOrder([]string{"CS:BTC-USD", "CS:BTC-USD"}, ENCODER_FIXED_POINT_ABI)
+	require.ErrorIs(t, dupOrder.ValidateBasic(), ErrDuplicateSignalID)
+
+	// NUL byte in signal ID rejected
+	nulOrder := NewFeedSignatureOrder([]string{"\x00CS:BTC-USD"}, ENCODER_FIXED_POINT_ABI)
+	require.ErrorIs(t, nulOrder.ValidateBasic(), ErrInvalidSignal)
 }
 
 // ====================================

@@ -242,10 +242,10 @@ func (k Querier) Reporters(
 	c context.Context,
 	req *types.QueryReportersRequest,
 ) (*types.QueryReportersResponse, error) {
-	ctx := sdk.UnwrapSDKContext(c)
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "empty request")
 	}
+	ctx := sdk.UnwrapSDKContext(c)
 	val, err := sdk.ValAddressFromBech32(req.ValidatorAddress)
 	if err != nil {
 		return nil, err
@@ -260,10 +260,15 @@ func (k Querier) Reporters(
 	}
 	reporters := make([]string, 0)
 	for _, rep := range granterGrantsRes.Grants {
-		if rep.Authorization.GetCachedValue().(authz.Authorization).MsgTypeURL() == sdk.MsgTypeURL(
-			&types.MsgReportData{},
-		) &&
-			rep.Expiration.After(ctx.BlockTime()) {
+		if rep.Authorization == nil {
+			continue
+		}
+		auth, ok := rep.Authorization.GetCachedValue().(authz.Authorization)
+		if !ok || auth == nil {
+			continue
+		}
+		if auth.MsgTypeURL() == sdk.MsgTypeURL(&types.MsgReportData{}) &&
+			(rep.Expiration == nil || rep.Expiration.After(ctx.BlockTime())) {
 			reporters = append(reporters, rep.Grantee)
 		}
 	}
@@ -392,7 +397,8 @@ func (k Querier) RequestVerification(
 	request, err := k.GetRequest(ctx, types.RequestID(req.RequestId))
 	if err != nil {
 		// return uncertain result if request id is in range of max delay
-		if req.RequestId-k.GetRequestCount(ctx) > 0 && req.RequestId-k.GetRequestCount(ctx) <= req.MaxDelay {
+		requestCount := k.GetRequestCount(ctx)
+		if req.RequestId > requestCount && req.RequestId-requestCount <= req.MaxDelay {
 			return &types.QueryRequestVerificationResponse{
 				ChainId:      req.ChainId,
 				Validator:    req.Validator,
