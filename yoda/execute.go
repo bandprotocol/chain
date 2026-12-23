@@ -280,6 +280,13 @@ func abciQuery(c *Context, l *Logger, path string, data []byte) (*ctypes.ResultA
 			time.Sleep(c.rpcPollInterval)
 			continue
 		}
+		// The node can answer with an error code and an empty value, which must not be used as a result.
+		if res.Response.Code != 0 {
+			lastErr = fmt.Errorf("query %s failed with code %d: %s", path, res.Response.Code, res.Response.Log)
+			l.Debug(":skull: %s", lastErr.Error())
+			time.Sleep(c.rpcPollInterval)
+			continue
+		}
 		return res, nil
 	}
 	return nil, lastErr
