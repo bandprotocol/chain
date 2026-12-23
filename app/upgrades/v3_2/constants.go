@@ -9,6 +9,7 @@ import (
 // UpgradeName defines the on-chain upgrade name.
 const UpgradeName = "v3_2"
 
+// Upgrade bumps Cosmos SDK from v0.50 to v0.53. No module stores are added or removed.
 var Upgrade = upgrades.Upgrade{
 	UpgradeName:          UpgradeName,
 	CreateUpgradeHandler: CreateUpgradeHandler,

@@ -43,20 +43,23 @@ func (s *UpgradeTestSuite) SetupTest() {
 	s.Require().NoError(err)
 }
 
-// TestUpgrade ensures the test that does not error out.
+// TestUpgrade ensures the upgrade handler runs without error.
 func (s *UpgradeTestSuite) TestUpgrade() {
 	upgradeHeight := int64(2)
-	s.ConfirmUpgradeSucceeded(v3_2.UpgradeName, upgradeHeight)
-}
-
-func (s *UpgradeTestSuite) ConfirmUpgradeSucceeded(upgradeName string, upgradeHeight int64) {
-	plan := upgradetypes.Plan{Name: upgradeName, Height: upgradeHeight}
+	plan := upgradetypes.Plan{Name: v3_2.UpgradeName, Height: upgradeHeight}
 	err := s.app.AppKeepers.UpgradeKeeper.ScheduleUpgrade(s.ctx, plan)
 	s.Require().NoError(err)
 	_, err = s.app.AppKeepers.UpgradeKeeper.GetUpgradePlan(s.ctx)
 	s.Require().NoError(err)
 
 	s.ctx = s.ctx.WithBlockHeight(upgradeHeight)
-	_, err = s.app.FinalizeBlock(&abci.RequestFinalizeBlock{Height: s.ctx.BlockHeight()})
+	_, err = s.app.FinalizeBlock(&abci.RequestFinalizeBlock{Height: upgradeHeight})
 	s.Require().NoError(err)
+
+	// the plan is cleared once the handler has run
+	_, err = s.app.AppKeepers.UpgradeKeeper.GetUpgradePlan(s.ctx)
+	s.Require().ErrorIs(err, upgradetypes.ErrNoUpgradePlanFound)
+
+	// unordered transactions stay disabled
+	s.Require().False(s.app.AppKeepers.AccountKeeper.UnorderedTransactionsEnabled())
 }

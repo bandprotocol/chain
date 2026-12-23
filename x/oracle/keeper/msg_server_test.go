@@ -18,6 +18,7 @@ func (suite *KeeperTestSuite) setupMsgServer() types.MsgServer {
 
 func (suite *KeeperTestSuite) TestMsgCreateDataSourceRequiresAuthority() {
 	msgServer := suite.setupMsgServer()
+	suite.bankKeeper.EXPECT().BlockedAddr(treasury).Return(false).AnyTimes()
 	count := suite.oracleKeeper.GetDataSourceCount(suite.ctx)
 
 	// a regular account, even the intended owner, cannot create a data source
@@ -44,6 +45,7 @@ func (suite *KeeperTestSuite) TestMsgCreateDataSourceRequiresAuthority() {
 
 func (suite *KeeperTestSuite) TestMsgEditDataSourceRequiresAuthority() {
 	msgServer := suite.setupMsgServer()
+	suite.bankKeeper.EXPECT().BlockedAddr(treasury).Return(false).AnyTimes()
 
 	id := suite.oracleKeeper.AddDataSource(suite.ctx, types.NewDataSource(
 		owner, basicName, basicDesc, basicFilename, bandtesting.EmptyCoins, treasury,

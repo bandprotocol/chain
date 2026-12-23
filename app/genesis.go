@@ -27,6 +27,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
+	vestingtypes "github.com/cosmos/cosmos-sdk/x/auth/vesting/types"
 	"github.com/cosmos/cosmos-sdk/x/authz"
 	authzmodule "github.com/cosmos/cosmos-sdk/x/authz/module"
 	"github.com/cosmos/cosmos-sdk/x/bank"
@@ -37,11 +38,11 @@ import (
 	genutiltypes "github.com/cosmos/cosmos-sdk/x/genutil/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 	govv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
+	govv1beta1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1beta1"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
 	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
-	v3 "github.com/bandprotocol/chain/v3/app/upgrades/v3"
 	"github.com/bandprotocol/chain/v3/x/bandtss"
 	bandtsstypes "github.com/bandprotocol/chain/v3/x/bandtss/types"
 	"github.com/bandprotocol/chain/v3/x/feeds"
@@ -99,7 +100,7 @@ func NewDefaultGenesisState(cdc codec.Codec) GenesisState {
 
 	icaGenesis.HostGenesisState.Params = icahosttypes.Params{
 		HostEnabled:   true,
-		AllowMessages: v3.ICAAllowMessages,
+		AllowMessages: ICAAllowMessages,
 	}
 
 	globalfeeGenesis.Params.MinimumGasPrices = sdk.NewDecCoins(
@@ -134,4 +135,34 @@ func NewDefaultGenesisState(cdc codec.Codec) GenesisState {
 		globalfeetypes.ModuleName:    cdc.MustMarshalJSON(globalfeeGenesis),
 		restaketypes.ModuleName:      restake.AppModuleBasic{}.DefaultGenesis(cdc),
 	}
+}
+
+var ICAAllowMessages = []string{
+	sdk.MsgTypeURL(&authz.MsgExec{}),
+	sdk.MsgTypeURL(&authz.MsgGrant{}),
+	sdk.MsgTypeURL(&authz.MsgRevoke{}),
+	sdk.MsgTypeURL(&banktypes.MsgSend{}),
+	sdk.MsgTypeURL(&banktypes.MsgMultiSend{}),
+	sdk.MsgTypeURL(&distrtypes.MsgSetWithdrawAddress{}),
+	sdk.MsgTypeURL(&distrtypes.MsgWithdrawValidatorCommission{}),
+	sdk.MsgTypeURL(&distrtypes.MsgFundCommunityPool{}),
+	sdk.MsgTypeURL(&distrtypes.MsgWithdrawDelegatorReward{}),
+	sdk.MsgTypeURL(&feegrant.MsgGrantAllowance{}),
+	sdk.MsgTypeURL(&feegrant.MsgRevokeAllowance{}),
+	sdk.MsgTypeURL(&govv1beta1.MsgVoteWeighted{}),
+	sdk.MsgTypeURL(&govv1beta1.MsgSubmitProposal{}),
+	sdk.MsgTypeURL(&govv1beta1.MsgDeposit{}),
+	sdk.MsgTypeURL(&govv1beta1.MsgVote{}),
+	sdk.MsgTypeURL(&stakingtypes.MsgEditValidator{}),
+	sdk.MsgTypeURL(&stakingtypes.MsgDelegate{}),
+	sdk.MsgTypeURL(&stakingtypes.MsgUndelegate{}),
+	sdk.MsgTypeURL(&stakingtypes.MsgBeginRedelegate{}),
+	sdk.MsgTypeURL(&stakingtypes.MsgCreateValidator{}),
+	sdk.MsgTypeURL(&vestingtypes.MsgCreateVestingAccount{}),
+	sdk.MsgTypeURL(&ibctransafertypes.MsgTransfer{}),
+	sdk.MsgTypeURL(&oracletypes.MsgCreateDataSource{}),
+	sdk.MsgTypeURL(&oracletypes.MsgCreateOracleScript{}),
+	sdk.MsgTypeURL(&oracletypes.MsgEditDataSource{}),
+	sdk.MsgTypeURL(&oracletypes.MsgEditOracleScript{}),
+	sdk.MsgTypeURL(&oracletypes.MsgRequestData{}),
 }

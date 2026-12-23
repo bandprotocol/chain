@@ -143,3 +143,22 @@ func TestGetFileInconsistentContent(t *testing.T) {
 	_, err = f.GetFile(filename)
 	require.Error(t, err)
 }
+
+func TestGetFileRejectsInvalidFilename(t *testing.T) {
+	dir := t.TempDir()
+	f := filecache.New(dir)
+
+	invalid := []string{
+		"",
+		"../invalid",
+		"a/b",
+		"52F1B54CE34B64A02F9946B29F670A12933152B1122514EA969A91C211AA32FC", // uppercase hex
+		"52f1b54ce34b64a02f9946b29f670a12",                                 // too short
+		"52f1b54ce34b64a02f9946b29f670a12933152b1122514ea969a91c211aa32fz", // non-hex char
+	}
+	for _, name := range invalid {
+		require.False(t, filecache.IsValidFilename(name), "expected invalid filename: %q", name)
+		_, err := f.GetFile(name)
+		require.Error(t, err, "expected error for invalid filename: %q", name)
+	}
+}
