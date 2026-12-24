@@ -17,6 +17,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	band "github.com/bandprotocol/chain/v3/app"
+	"github.com/bandprotocol/chain/v3/app/upgrades/v3_2"
 	bandtesting "github.com/bandprotocol/chain/v3/testing"
 	feedstypes "github.com/bandprotocol/chain/v3/x/feeds/types"
 	restaketypes "github.com/bandprotocol/chain/v3/x/restake/types"
@@ -88,6 +89,15 @@ func (s *LiquidTestSuite) requirePower(expected int64) {
 	s.Require().Equal(expected, power.Int64())
 }
 
+func (s *LiquidTestSuite) slash(fraction math.LegacyDec) {
+	validator, err := s.app.StakingKeeper.GetValidator(s.ctx, s.validator)
+	s.Require().NoError(err)
+	consAddr, err := validator.GetConsAddr()
+	s.Require().NoError(err)
+	_, err = s.app.StakingKeeper.Slash(s.ctx, consAddr, s.ctx.BlockHeight(), 100, fraction)
+	s.Require().NoError(err)
+}
+
 func (s *LiquidTestSuite) TestTokenizeAndRedeem() {
 	s.requirePower(100_000_000)
 
@@ -130,16 +140,34 @@ func (s *LiquidTestSuite) TestTokenizeExceedsValidatorCap() {
 	s.Require().NoError(err)
 }
 
+// TestTokenizeSoleDelegatorAfterSlash checks the caps of the v3_2 upgrade with a slashed validator that has a
+// single delegator. Some delegations must stay on the validator, so that its exchange rate is not reset.
+func (s *LiquidTestSuite) TestTokenizeSoleDelegatorAfterSlash() {
+	params := types.NewParams(math.LegacyOneDec(), v3_2.ValidatorLiquidStakingCap)
+	s.Require().NoError(s.app.LiquidKeeper.SetParams(s.ctx, params))
+	s.slash(math.LegacyNewDecWithPrec(5, 2))
+
+	_, err := s.tokenize(95_000_000)
+	s.Require().ErrorIs(err, types.ErrValidatorLiquidStakingCapExceeded)
+	_, err = s.tokenize(94_999_999)
+	s.Require().ErrorIs(err, types.ErrValidatorLiquidStakingCapExceeded)
+
+	shareToken, err := s.tokenize(85_000_000)
+	s.Require().NoError(err)
+
+	// the share tokens are backed by the delegation of the record, apart from rounding
+	record, err := s.app.LiquidKeeper.GetTokenizeShareRecordByDenom(s.ctx, shareToken.Denom)
+	s.Require().NoError(err)
+	delegation, err := s.app.StakingKeeper.GetDelegation(s.ctx, record.GetModuleAddress(), s.validator)
+	s.Require().NoError(err)
+	s.Require().InDelta(delegation.Shares.TruncateInt64(), shareToken.Amount.Int64(), 10)
+}
+
 func (s *LiquidTestSuite) TestSlash() {
 	shareToken, err := s.tokenize(40_000_000)
 	s.Require().NoError(err)
 
-	validator, err := s.app.StakingKeeper.GetValidator(s.ctx, s.validator)
-	s.Require().NoError(err)
-	consAddr, err := validator.GetConsAddr()
-	s.Require().NoError(err)
-	_, err = s.app.StakingKeeper.Slash(s.ctx, consAddr, s.ctx.BlockHeight(), 100, math.LegacyNewDecWithPrec(50, 2))
-	s.Require().NoError(err)
+	s.slash(math.LegacyNewDecWithPrec(50, 2))
 
 	s.Require().Equal(int64(20_000_000), s.app.LiquidKeeper.GetTotalLiquidStakedTokens(s.ctx).Int64())
 
