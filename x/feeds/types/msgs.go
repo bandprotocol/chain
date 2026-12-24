@@ -51,11 +51,6 @@ func (m *MsgSubmitSignalPrices) ValidateBasic() error {
 	signalIDSet := make(map[string]struct{})
 
 	for _, signalPrice := range m.SignalPrices {
-		// Validate SignalID
-		if err := ValidateSignalID(signalPrice.SignalID); err != nil {
-			return err
-		}
-
 		// Validate SignalPrice Status
 		if _, ok := SignalPriceStatus_name[int32(signalPrice.Status)]; !ok {
 			return sdkerrors.ErrInvalidRequest.Wrapf(

@@ -61,16 +61,21 @@ func TestMsgSubmitSignalPrices_ValidateBasic(t *testing.T) {
 	err = msg.ValidateBasic()
 	require.Error(t, err)
 
-	// NUL byte in SignalID rejected
+	// The signal ID format is not checked here, so that one odd ID in the current feeds
+	// does not reject the whole batch. The msg server only accepts IDs in the current feeds.
 	msg = NewMsgSubmitSignalPrices(ValidValidator, ValidTimestamp, []SignalPrice{
 		{
 			Status:   SIGNAL_PRICE_STATUS_AVAILABLE,
-			SignalID: "\x00CS:BTC-USD",
+			SignalID: "CS:BTC-USD",
 			Price:    100000,
+		},
+		{
+			Status:   SIGNAL_PRICE_STATUS_UNSUPPORTED,
+			SignalID: "\x00CS:BTC-USD",
 		},
 	})
 	err = msg.ValidateBasic()
-	require.ErrorIs(t, err, ErrInvalidSignal)
+	require.NoError(t, err)
 }
 
 func TestFeedsSignatureOrder_ValidateBasic(t *testing.T) {

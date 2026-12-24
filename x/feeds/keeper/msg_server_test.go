@@ -265,6 +265,42 @@ func (suite *KeeperTestSuite) TestMsgSubmitSignalPrices() {
 	}
 }
 
+func (suite *KeeperTestSuite) TestMsgSubmitSignalPrices_NullByteSignalID() {
+	const nullByteID = "\x00CS:BTC-USD"
+
+	msg := types.NewMsgSubmitSignalPrices(
+		ValidValidator.String(),
+		suite.ctx.BlockTime().Unix(),
+		[]types.SignalPrice{
+			{Status: types.SIGNAL_PRICE_STATUS_AVAILABLE, SignalID: "CS:BAND-USD", Price: 10e12},
+			{Status: types.SIGNAL_PRICE_STATUS_UNSUPPORTED, SignalID: nullByteID},
+		},
+	)
+	suite.Require().NoError(msg.ValidateBasic())
+
+	// rejected when the ID is not in the current feeds
+	suite.feedsKeeper.SetCurrentFeeds(suite.ctx, []types.Feed{
+		{SignalID: "CS:BAND-USD", Interval: 100},
+		{SignalID: "CS:ETH-USD", Interval: 100},
+	})
+	_, err := suite.msgServer.SubmitSignalPrices(suite.ctx, msg)
+	suite.Require().ErrorIs(err, types.ErrSignalIDNotSupported)
+
+	// an ID that is already in the current feeds does not block the other prices
+	suite.feedsKeeper.SetCurrentFeeds(suite.ctx, []types.Feed{
+		{SignalID: "CS:BAND-USD", Interval: 100},
+		{SignalID: nullByteID, Interval: 100},
+	})
+	_, err = suite.msgServer.SubmitSignalPrices(suite.ctx, msg)
+	suite.Require().NoError(err)
+
+	prices, err := suite.feedsKeeper.GetValidatorPriceList(suite.ctx, ValidValidator)
+	suite.Require().NoError(err)
+	suite.Require().Len(prices.ValidatorPrices, 2)
+	suite.Require().Equal("CS:BAND-USD", prices.ValidatorPrices[0].SignalID)
+	suite.Require().Equal(uint64(10e12), prices.ValidatorPrices[0].Price)
+}
+
 func (suite *KeeperTestSuite) TestMsgUpdateReferenceSourceConfig() {
 	params := suite.feedsKeeper.GetParams(suite.ctx)
 	referenceSourceConfig := types.DefaultReferenceSourceConfig()
