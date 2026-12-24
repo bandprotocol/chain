@@ -49,6 +49,7 @@ func (e *RestExec) Exec(code []byte, arg string, env interface{}) (ExecResult, e
 		// Return timeout code
 		return ExecResult{Output: []byte{}, Code: 111}, nil
 	}
+	defer resp.Close()
 
 	if !resp.Ok {
 		return ExecResult{}, ErrRestNotOk

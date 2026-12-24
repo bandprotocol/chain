@@ -160,9 +160,5 @@ var ICAAllowMessages = []string{
 	sdk.MsgTypeURL(&stakingtypes.MsgCreateValidator{}),
 	sdk.MsgTypeURL(&vestingtypes.MsgCreateVestingAccount{}),
 	sdk.MsgTypeURL(&ibctransafertypes.MsgTransfer{}),
-	sdk.MsgTypeURL(&oracletypes.MsgCreateDataSource{}),
-	sdk.MsgTypeURL(&oracletypes.MsgCreateOracleScript{}),
-	sdk.MsgTypeURL(&oracletypes.MsgEditDataSource{}),
-	sdk.MsgTypeURL(&oracletypes.MsgEditOracleScript{}),
 	sdk.MsgTypeURL(&oracletypes.MsgRequestData{}),
 }

@@ -78,6 +78,12 @@ func signAndBroadcast(
 	return res, nil
 }
 
+// isTxInMempoolCache returns true if the node already has the transaction, e.g. when the response of an earlier
+// broadcast of the same transaction was lost. The transaction can still be included in a block.
+func isTxInMempoolCache(res *sdk.TxResponse) bool {
+	return res.Codespace == sdkerrors.RootCodespace && res.Code == sdkerrors.ErrTxInMempoolCache.ABCICode()
+}
+
 func queryAccount(clientCtx client.Context, key *keyring.Record) (client.Account, error) {
 	accountRetriever := authtypes.AccountRetriever{}
 
@@ -158,11 +164,11 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 					gasLimit,
 				)
 				continue
-			} else if txResp.Code != 0 {
+			} else if txResp.Code != 0 && !isTxInMempoolCache(txResp) {
 				l.Error(":exploding_head: Tx returned nonzero code %d with log: %s, tx hash: %s", c, txResp.Code, txResp.RawLog, txResp.TxHash)
 				continue
 			}
-			// Transaction passed CheckTx process and wait to include in block.
+			// Transaction passed CheckTx process (or the node already has it) and wait to include in block.
 			txHash = txResp.TxHash
 			break
 		}
@@ -234,7 +240,8 @@ func GetExecutable(c *Context, l *Logger, hash string) ([]byte, error) {
 		l.Debug(":card_file_box: Found data source hash: %s in cache file", hash)
 	}
 
-	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:32])
+	previewLen := min(len(resValue), 32)
+	l.Debug(":balloon: Received data source hash: %s content: %q", hash, resValue[:previewLen])
 	return resValue, nil
 }
 
@@ -270,10 +277,19 @@ func GetRequest(c *Context, l *Logger, id types.RequestID) (types.Request, error
 func abciQuery(c *Context, l *Logger, path string, data []byte) (*ctypes.ResultABCIQuery, error) {
 	var lastErr error
 	for try := 0; try < int(c.maxTry); try++ {
-		res, err := c.client.ABCIQuery(context.Background(), path, data)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		res, err := c.client.ABCIQuery(ctx, path, data)
+		cancel()
 		if err != nil {
 			l.Debug(":skull: Failed to query on %s request with error: %s", path, err.Error())
 			lastErr = err
+			time.Sleep(c.rpcPollInterval)
+			continue
+		}
+		// The node can answer with an error code and an empty value, which must not be used as a result.
+		if res.Response.Code != 0 {
+			lastErr = fmt.Errorf("query %s failed with code %d: %s", path, res.Response.Code, res.Response.Log)
+			l.Debug(":skull: %s", lastErr.Error())
 			time.Sleep(c.rpcPollInterval)
 			continue
 		}

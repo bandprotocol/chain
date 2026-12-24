@@ -5,9 +5,15 @@ import (
 	"encoding/hex"
 	"time"
 
+	"go.uber.org/mock/gomock"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/cosmos/cosmos-sdk/baseapp"
+	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
+	"github.com/cosmos/cosmos-sdk/x/authz"
 
 	bandtesting "github.com/bandprotocol/chain/v3/testing"
 	"github.com/bandprotocol/chain/v3/x/oracle/keeper"
@@ -721,4 +727,71 @@ func (suite *KeeperTestSuite) TestPendingRequestsSuccess() {
 
 	require.Equal(&types.QueryPendingRequestsResponse{RequestIDs: []uint64{3}}, r)
 	require.NoError(err)
+}
+
+func (suite *KeeperTestSuite) TestRequestVerificationRequestIDBelowCount() {
+	ctx := suite.ctx
+	require := suite.Require()
+	k := suite.oracleKeeper
+	querier := suite.queryClient
+
+	k.SetRequestCount(ctx, 10)
+	req := &types.QueryRequestVerificationRequest{
+		ChainId:      ctx.ChainID(),
+		Validator:    validators[0].Address.String(),
+		RequestId:    2,
+		ExternalId:   1,
+		DataSourceId: 1,
+		Reporter:     hex.EncodeToString(reporterPubKey.Bytes()),
+		MaxDelay:     100,
+	}
+	rv := types.NewRequestVerification(
+		req.ChainId,
+		validators[0].Address,
+		types.RequestID(req.RequestId),
+		types.ExternalID(req.ExternalId),
+		types.DataSourceID(req.DataSourceId),
+	)
+	sig, err := reporterPrivKey.Sign(rv.GetSignBytes())
+	require.NoError(err)
+	req.Signature = sig
+
+	res, err := querier.RequestVerification(context.Background(), req)
+	require.Nil(res)
+	require.Error(err)
+	require.Equal(codes.NotFound, status.Code(err))
+	require.Contains(err.Error(), "unable to get request from chain")
+}
+
+func (suite *KeeperTestSuite) TestQueryReportersNilExpiration() {
+	require := suite.Require()
+
+	authorization, err := codectypes.NewAnyWithValue(
+		authz.NewGenericAuthorization(sdk.MsgTypeURL(&types.MsgReportData{})),
+	)
+	require.NoError(err)
+
+	suite.authzKeeper.EXPECT().
+		GranterGrants(gomock.Any(), &authz.QueryGranterGrantsRequest{
+			Granter: sdk.AccAddress(validators[2].Address).String(),
+		}).
+		Return(&authz.QueryGranterGrantsResponse{
+			Grants: []*authz.GrantAuthorization{
+				{
+					Granter:       sdk.AccAddress(validators[2].Address).String(),
+					Grantee:       reporterAddr.String(),
+					Authorization: authorization,
+					Expiration:    nil,
+				},
+			},
+		}, nil).
+		Times(1)
+
+	res, err := suite.queryClient.Reporters(context.Background(), &types.QueryReportersRequest{
+		ValidatorAddress: validators[2].Address.String(),
+	})
+	require.NoError(err)
+	require.Equal(&types.QueryReportersResponse{
+		Reporter: []string{reporterAddr.String()},
+	}, res)
 }
