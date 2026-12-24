@@ -9,6 +9,7 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkmempool "github.com/cosmos/cosmos-sdk/types/mempool"
+	"github.com/cosmos/cosmos-sdk/x/auth/ante"
 )
 
 var _ sdkmempool.Mempool = (*Mempool)(nil)
@@ -94,6 +95,8 @@ func (m *Mempool) Remove(tx sdk.Tx) (err error) {
 // then calls each lane's FillProposal method. If leftover gas is important to you,
 // you can implement a second pass or distribute leftover to subsequent lanes, etc.
 func (m *Mempool) PrepareProposal(ctx sdk.Context, proposal Proposal) (Proposal, error) {
+	m.evictExpiredTxs(ctx)
+
 	cacheCtx, _ := ctx.CacheContext()
 
 	// Perform the initial fill of proposals
@@ -103,6 +106,96 @@ func (m *Mempool) PrepareProposal(ctx sdk.Context, proposal Proposal) (Proposal,
 	m.fillRemainderProposals(&proposal, laneIterators)
 
 	return proposal, nil
+}
+
+// isTxExpired checks whether tx has expired at ctx's block height or block time,
+// matching FinalizeBlock checks in TxTimeoutHeightDecorator.
+func isTxExpired(ctx sdk.Context, tx sdk.Tx) bool {
+	timeoutTx, ok := tx.(ante.TxWithTimeoutHeight)
+	if !ok {
+		return false
+	}
+
+	blockHeight := ctx.BlockHeight()
+	if blockHeight > 0 {
+		if timeoutHeight := timeoutTx.GetTimeoutHeight(); timeoutHeight > 0 && uint64(blockHeight) > timeoutHeight {
+			return true
+		}
+	}
+
+	blockTime := ctx.BlockTime()
+	timeoutTimestamp := timeoutTx.GetTimeoutTimeStamp()
+	if !blockTime.IsZero() && !timeoutTimestamp.IsZero() && timeoutTimestamp.Unix() != 0 &&
+		timeoutTimestamp.Before(blockTime) {
+		return true
+	}
+
+	return false
+}
+
+// evictExpiredTxs removes transactions whose timeout_height or timeout_timestamp
+// has expired at the proposed block's (height, time), along with any higher-sequence
+// transactions queued behind them from the same signer across lanes.
+func (m *Mempool) evictExpiredTxs(ctx sdk.Context) {
+	type laneTx struct {
+		lane *Lane
+		tx   sdk.Tx
+	}
+
+	signerExtractor := sdkmempool.NewDefaultSignerExtractionAdapter()
+	minExpiredSeq := make(map[string]uint64)
+	var toRemove []laneTx
+
+	for _, lane := range m.lanes {
+		for iter := lane.mempool.Select(ctx, nil); iter != nil; iter = iter.Next() {
+			tx := iter.Tx()
+			if !isTxExpired(ctx, tx) {
+				continue
+			}
+
+			toRemove = append(toRemove, laneTx{lane: lane, tx: tx})
+			if signers, err := signerExtractor.GetSigners(tx); err == nil {
+				for _, s := range signers {
+					key := s.Signer.String()
+					if prev, exists := minExpiredSeq[key]; !exists || s.Sequence < prev {
+						minExpiredSeq[key] = s.Sequence
+					}
+				}
+			}
+		}
+	}
+
+	if len(toRemove) == 0 {
+		return
+	}
+
+	if len(minExpiredSeq) > 0 {
+		for _, lane := range m.lanes {
+			for iter := lane.mempool.Select(ctx, nil); iter != nil; iter = iter.Next() {
+				tx := iter.Tx()
+				if isTxExpired(ctx, tx) {
+					continue
+				}
+
+				signers, err := signerExtractor.GetSigners(tx)
+				if err != nil {
+					continue
+				}
+				for _, s := range signers {
+					if expiredSeq, exists := minExpiredSeq[s.Signer.String()]; exists && s.Sequence > expiredSeq {
+						toRemove = append(toRemove, laneTx{lane: lane, tx: tx})
+						break
+					}
+				}
+			}
+		}
+	}
+
+	for _, item := range toRemove {
+		if err := item.lane.Remove(item.tx); err != nil {
+			m.logger.Debug("failed to remove expired tx from lane", "lane", item.lane.name, "err", err)
+		}
+	}
 }
 
 // fillInitialProposals iterates over lanes, calling FillProposal. It returns:
