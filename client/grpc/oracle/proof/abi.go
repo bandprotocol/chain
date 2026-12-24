@@ -11,22 +11,22 @@ var relayFormat = []byte(`
       },
       {
         "internalType": "bytes32",
-        "name": "mintStoreMerkleHash",
+        "name": "paramsStoreMerkleHash",
         "type": "bytes32"
       },
       {
         "internalType": "bytes32",
-        "name": "paramsToRestakeStoresMerkleHash",
+        "name": "liquidToMintStoresMerkleHash",
         "type": "bytes32"
       },
       {
         "internalType": "bytes32",
-        "name": "rollingseedToTransferStoresMerkleHash",
+        "name": "restakeToStakingStoresMerkleHash",
         "type": "bytes32"
       },
       {
         "internalType": "bytes32",
-        "name": "tssToUpgradeStoresMerkleHash",
+        "name": "transferToUpgradeStoresMerkleHash",
         "type": "bytes32"
       },
       {
