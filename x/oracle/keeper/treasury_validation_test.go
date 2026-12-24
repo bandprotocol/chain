@@ -22,18 +22,18 @@ func (suite *KeeperTestSuite) TestDataSourceTreasuryValidation() {
 	exec := []byte("executable")
 
 	_, err := msgServer.CreateDataSource(ctx, types.NewMsgCreateDataSource(
-		"name", "desc", exec, bandtesting.Coins1band, bondedPool, bandtesting.Owner.Address, bandtesting.Owner.Address,
+		"name", "desc", exec, bandtesting.Coins1band, bondedPool, bandtesting.Owner.Address, govAuthority,
 	))
 	require.ErrorIs(err, types.ErrInvalidTreasury)
 
 	_, err = msgServer.CreateDataSource(ctx, types.NewMsgCreateDataSource(
-		"name", "desc", exec, bandtesting.Coins1band, bandtesting.Treasury.Address, bandtesting.Owner.Address, bandtesting.Owner.Address,
+		"name", "desc", exec, bandtesting.Coins1band, bandtesting.Treasury.Address, bandtesting.Owner.Address, govAuthority,
 	))
 	require.NoError(err)
 
 	id := types.DataSourceID(suite.oracleKeeper.GetDataSourceCount(ctx))
 	_, err = msgServer.EditDataSource(ctx, types.NewMsgEditDataSource(
-		id, "name", "desc", exec, bandtesting.Coins1band, bondedPool, bandtesting.Owner.Address, bandtesting.Owner.Address,
+		id, "name", "desc", exec, bandtesting.Coins1band, bondedPool, bandtesting.Owner.Address, govAuthority,
 	))
 	require.ErrorIs(err, types.ErrInvalidTreasury)
 	require.Equal(bandtesting.Treasury.Address.String(), suite.oracleKeeper.MustGetDataSource(ctx, id).Treasury)
