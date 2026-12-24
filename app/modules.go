@@ -1,6 +1,8 @@
 package band
 
 import (
+	"github.com/cosmos/gaia/v29/x/liquid"
+	liquidtypes "github.com/cosmos/gaia/v29/x/liquid/types"
 	"github.com/cosmos/ibc-go/modules/capability"
 	capabilitytypes "github.com/cosmos/ibc-go/modules/capability/types"
 	icatypes "github.com/cosmos/ibc-go/v8/modules/apps/27-interchain-accounts/types"
@@ -162,6 +164,7 @@ func appModules(
 		globalfee.NewAppModule(app.GlobalFeeKeeper),
 		ibcfee.NewAppModule(app.IBCFeeKeeper),
 		restake.NewAppModule(appCodec, app.RestakeKeeper),
+		liquid.NewAppModule(appCodec, app.LiquidKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper),
 		feeds.NewAppModule(appCodec, app.FeedsKeeper),
 		rollingseed.NewAppModule(appCodec, app.RollingseedKeeper),
 		tss.NewAppModule(appCodec, app.TSSKeeper),
@@ -275,6 +278,7 @@ func orderBeginBlockers() []string {
 		tsstypes.ModuleName,
 		bandtsstypes.ModuleName,
 		restaketypes.ModuleName,
+		liquidtypes.ModuleName,
 		feedstypes.ModuleName,
 		tunneltypes.ModuleName,
 		distrtypes.ModuleName,
@@ -319,6 +323,7 @@ func orderEndBlockers() []string {
 		tsstypes.ModuleName,
 		bandtsstypes.ModuleName,
 		restaketypes.ModuleName,
+		liquidtypes.ModuleName,
 		feedstypes.ModuleName,
 		tunneltypes.ModuleName,
 		ibcexported.ModuleName,
@@ -381,6 +386,7 @@ func orderInitBlockers() []string {
 		bandtsstypes.ModuleName,
 		globalfeetypes.ModuleName,
 		restaketypes.ModuleName,
+		liquidtypes.ModuleName,
 		feedstypes.ModuleName,
 		tunneltypes.ModuleName,
 	}
