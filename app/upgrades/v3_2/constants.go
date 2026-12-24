@@ -15,9 +15,9 @@ const UpgradeName = "v3_2"
 var (
 	// GlobalLiquidStakingCap is the maximum share of all bonded tokens that can be tokenized (25%).
 	GlobalLiquidStakingCap = math.LegacyNewDecWithPrec(25, 2)
-	// ValidatorLiquidStakingCap is the maximum share of a validator's delegations that can be tokenized.
-	// It is 100% (no limit per validator), the same as Cosmos Hub. The global cap still applies.
-	ValidatorLiquidStakingCap = math.LegacyOneDec()
+	// ValidatorLiquidStakingCap is the maximum share of a validator's delegations that can be tokenized (90%).
+	// Keep it below 100%, so that every validator keeps some delegations that are not tokenized.
+	ValidatorLiquidStakingCap = math.LegacyNewDecWithPrec(90, 2)
 )
 
 // Upgrade bumps Cosmos SDK from v0.50 to v0.53 and adds the x/liquid module.

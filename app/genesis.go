@@ -109,8 +109,8 @@ func NewDefaultGenesisState(cdc codec.Codec) GenesisState {
 		sdk.NewDecCoinFromDec(denom, math.LegacyNewDecWithPrec(25, 4)), // 0.0025uband
 	)
 
-	liquidGenesis.Params.GlobalLiquidStakingCap = math.LegacyNewDecWithPrec(25, 2) // 25%
-	liquidGenesis.Params.ValidatorLiquidStakingCap = math.LegacyOneDec()           // 100%
+	liquidGenesis.Params.GlobalLiquidStakingCap = math.LegacyNewDecWithPrec(25, 2)    // 25%
+	liquidGenesis.Params.ValidatorLiquidStakingCap = math.LegacyNewDecWithPrec(90, 2) // 90%
 
 	return GenesisState{
 		authtypes.ModuleName:         cdc.MustMarshalJSON(authGenesis),
