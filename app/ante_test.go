@@ -45,6 +45,7 @@ func TestTimeoutTimestampDecorator(t *testing.T) {
 		{name: "ordered without timeout_timestamp", tx: mockTimeoutTx{timeoutHeight: 15}},
 		{name: "ordered with unix epoch zero", tx: mockTimeoutTx{timeoutTimestamp: time.Unix(0, 0).UTC()}},
 		{name: "ordered with sub-second non-zero nanos", tx: mockTimeoutTx{timeoutTimestamp: time.Unix(0, 1).UTC()}, expectErr: true},
+		{name: "ordered with far-future timestamp that overflows UnixNano to zero", tx: mockTimeoutTx{timeoutTimestamp: time.Unix(18446744073, 709551616).UTC()}, expectErr: true},
 		{name: "ordered with timeout_timestamp (unordered disabled)", tx: mockTimeoutTx{timeoutTimestamp: ts}, expectErr: true},
 		{name: "ordered with timeout_timestamp (unordered enabled)", unorderedEnabled: true, tx: mockTimeoutTx{timeoutTimestamp: ts}, expectErr: true},
 		{name: "unordered with timeout_timestamp (unordered disabled)", tx: mockTimeoutTx{timeoutTimestamp: ts, unordered: true}, expectErr: true},

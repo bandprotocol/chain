@@ -1,6 +1,8 @@
 package band
 
 import (
+	"time"
+
 	ibcante "github.com/cosmos/ibc-go/v8/modules/core/ante"
 	ibckeeper "github.com/cosmos/ibc-go/v8/modules/core/keeper"
 
@@ -174,7 +176,7 @@ func (d TimeoutTimestampDecorator) AnteHandle(
 	ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler,
 ) (sdk.Context, error) {
 	if timeoutTx, ok := tx.(ante.TxWithTimeoutHeight); ok {
-		if ts := timeoutTx.GetTimeoutTimeStamp(); !ts.IsZero() && ts.UnixNano() != 0 {
+		if ts := timeoutTx.GetTimeoutTimeStamp(); !ts.IsZero() && !ts.Equal(time.Unix(0, 0)) {
 			utx, ok := tx.(sdk.TxWithUnordered)
 			if !ok || !utx.GetUnordered() || !d.ak.UnorderedTransactionsEnabled() {
 				return ctx, sdkerrors.ErrNotSupported.Wrap("timeout_timestamp is not supported for ordered transactions")

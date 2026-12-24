@@ -305,13 +305,13 @@ func NewAppKeeper(
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
 
-	// NOTE: LiquidKeeper must use the unwrapped BankKeeper. The wrapped one sends burned coins to the
-	// community pool, which would leave redeemed share tokens in circulation without any backing.
+	// NOTE: LiquidKeeper must not use the wrapped BankKeeper that sends burned coins to the community pool,
+	// which would leave redeemed share tokens in circulation without any backing.
 	appKeepers.LiquidKeeper = liquidkeeper.NewKeeper(
 		appCodec,
 		runtime.NewKVStoreService(appKeepers.keys[liquidtypes.StoreKey]),
 		appKeepers.AccountKeeper,
-		appKeepers.BankKeeper,
+		liquidBankKeeper{appKeepers.BankKeeper},
 		appKeepers.StakingKeeper,
 		appKeepers.DistrKeeper,
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
