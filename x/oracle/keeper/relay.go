@@ -19,6 +19,9 @@ func (k Keeper) OnRecvPacket(
 	if err := data.ValidateBasic(); err != nil {
 		return 0, err
 	}
+	if data.TSSEncoder != types.ENCODER_UNSPECIFIED {
+		return 0, types.ErrInvalidOracleEncoder.Wrap("TSS signing is not supported for IBC oracle requests")
+	}
 	ibcChannel := types.NewIBCChannel(packet.DestinationPort, packet.DestinationChannel)
 
 	return k.PrepareRequest(ctx, &data, relayer, &ibcChannel)

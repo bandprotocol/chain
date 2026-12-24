@@ -217,3 +217,17 @@ func TestMsgUpdateParams_ValidateBasic(t *testing.T) {
 	err = msg.ValidateBasic()
 	require.Error(t, err)
 }
+
+func TestMsgCreateTunnel_RejectsNullByteSignalID(t *testing.T) {
+	msg, err := types.NewMsgCreateIBCTunnel(
+		[]types.SignalDeviation{
+			{SignalID: "\x00CS:BTC-USD", SoftDeviationBPS: 100, HardDeviationBPS: 200},
+		},
+		60,
+		sdk.NewCoins(sdk.NewInt64Coin("uband", 100)),
+		validCreator.String(),
+	)
+	require.NoError(t, err)
+	require.Error(t, msg.ValidateBasic())
+	require.Contains(t, msg.ValidateBasic().Error(), "null byte")
+}

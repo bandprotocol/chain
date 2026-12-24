@@ -2,6 +2,7 @@ package submitter
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -12,8 +13,10 @@ import (
 
 	abci "github.com/cometbft/cometbft/abci/types"
 	"github.com/cometbft/cometbft/libs/bytes"
+	"github.com/cometbft/cometbft/mempool"
 	rpcclient "github.com/cometbft/cometbft/rpc/client"
 	coretypes "github.com/cometbft/cometbft/rpc/core/types"
+	cmttypes "github.com/cometbft/cometbft/types"
 
 	dbm "github.com/cosmos/cosmos-db"
 
@@ -330,4 +333,62 @@ func (s *SubmitterTestSuite) TestSubmitterGetTxResponse() {
 	s.Require().NotNil(resp)
 	s.Require().Equal(txHash, resp.TxHash)
 	s.Require().Equal(uint32(0), resp.Code)
+}
+
+// A transaction whose broadcast response is lost must be waited for, as the node already has it.
+func (s *SubmitterTestSuite) TestSubmitterSubmitPrice_TxInMempoolCache() {
+	keyID := <-s.Submitter.idleKeyIDChannel
+	submission := SignalPriceSubmission{
+		SignalPrices: []types.SignalPrice{
+			{SignalID: "signal1", Price: 12345, Status: types.SIGNAL_PRICE_STATUS_AVAILABLE},
+		},
+		UUID: "uuid1",
+	}
+
+	var txs []cmttypes.Tx
+	mockClient := s.Submitter.clients[0].(*testutil.MockRemoteClient)
+	mockClient.EXPECT().
+		BroadcastTxSync(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, tx cmttypes.Tx) (*coretypes.ResultBroadcastTx, error) {
+			txs = append(txs, tx)
+			if len(txs) == 1 {
+				return nil, context.DeadlineExceeded
+			}
+			return nil, mempool.ErrTxInCache
+		}).
+		AnyTimes()
+
+	for _, tc := range []struct {
+		name       string
+		queryErr   error
+		broadcasts int
+	}{
+		{name: "tx is included", broadcasts: 2},
+		// wait only once for the same transaction, all other tries fail immediately
+		{name: "tx is never included", queryErr: errors.New("tx not found"), broadcasts: 3},
+	} {
+		s.Run(tc.name, func() {
+			txs = nil
+			var queried []string
+			txQuerier := testutil.NewMockTxQuerier(gomock.NewController(s.T()))
+			txQuerier.EXPECT().
+				QueryTx(gomock.Any()).
+				DoAndReturn(func(hash string) (*sdk.TxResponse, error) {
+					queried = append(queried, hash)
+					return &sdk.TxResponse{TxHash: hash}, tc.queryErr
+				}).
+				AnyTimes()
+			s.Submitter.txQuerier = txQuerier
+			s.Submitter.pollingInterval = 20 * time.Millisecond
+			s.Submitter.broadcastTimeout = 10 * time.Millisecond
+
+			s.Submitter.pendingSignalIDs.Store("signal1", struct{}{})
+			s.Submitter.submitPrice(submission, keyID)
+			<-s.Submitter.idleKeyIDChannel
+
+			s.Require().Len(txs, tc.broadcasts)
+			s.Require().Equal(txs[0], txs[1])
+			s.Require().Equal([]string{bytes.HexBytes(txs[0].Hash()).String()}, queried)
+		})
+	}
 }

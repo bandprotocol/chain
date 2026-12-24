@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"strconv"
 	"sync/atomic"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 
 	sdk "github.com/cosmos/cosmos-sdk/types/grpc"
 )
+
+const defaultQueryTimeout = 30 * time.Second
 
 type QueryFunction[I, O any] func(ctx context.Context, in *I, opts ...grpc.CallOption) (*O, error)
 
@@ -26,8 +29,11 @@ func getResponseWithBlockHeight[I, O any](
 ) (*responseWithBlockHeight[O], error) {
 	var header metadata.MD
 
+	ctx, cancel := context.WithTimeout(context.Background(), defaultQueryTimeout)
+	defer cancel()
+
 	opts = append(opts, grpc.Header(&header))
-	resp, err := f(context.Background(), in, opts...)
+	resp, err := f(ctx, in, opts...)
 	if err != nil {
 		return nil, err
 	}
