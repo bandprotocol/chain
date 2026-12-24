@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 * (bump) Use cosmos-sdk v0.53.9, CometBFT v0.38.27, and Go 1.26.12, and add v3_2 upgrade handler
+* (chain) Fix oracle query/IBC validation, feeds/tunnel signal ID validation, and static Docker image certificates
 * (daemons) Improve reliability and concurrency handling in `grogu`, `cylinder`, and `yoda`
 * (oracle) Tighten request and data source parameter validation
 * (tunnel) Validate signal ID length

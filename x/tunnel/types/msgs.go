@@ -1,6 +1,8 @@
 package types
 
 import (
+	"strings"
+
 	"github.com/cosmos/gogoproto/proto"
 
 	"github.com/cosmos/cosmos-sdk/codec/types"
@@ -500,6 +502,9 @@ func validateUniqueSignalIDs(signalDeviations []SignalDeviation) error {
 				feedstypes.MaxSignalIDCharacters,
 				len(sd.SignalID),
 			)
+		}
+		if strings.IndexByte(sd.SignalID, 0) >= 0 {
+			return sdkerrors.ErrInvalidRequest.Wrap("signal ID cannot contain null byte")
 		}
 		if _, found := signalIDMap[sd.SignalID]; found {
 			return sdkerrors.ErrInvalidRequest.Wrapf("duplicate signal ID: %s", sd.SignalID)

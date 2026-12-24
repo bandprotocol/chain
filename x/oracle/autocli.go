@@ -80,13 +80,14 @@ func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
 				},
 				{
 					RpcMethod: "RequestVerification",
-					Use:       "verify-request [chain-id] [validator-addr] [request-id] [data-source-external-id] [reporter-pubkey] [reporter-signature-hex]",
+					Use:       "verify-request [chain-id] [validator-addr] [request-id] [data-source-external-id] [data-source-id] [reporter-pubkey] [reporter-signature-base64]",
 					Short:     "Verify validity of pending oracle requests",
 					PositionalArgs: []*autocliv1.PositionalArgDescriptor{
 						{ProtoField: "chain_id"},
 						{ProtoField: "validator"},
 						{ProtoField: "request_id"},
 						{ProtoField: "external_id"},
+						{ProtoField: "data_source_id"},
 						{ProtoField: "reporter"},
 						{ProtoField: "signature"},
 					},

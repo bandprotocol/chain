@@ -39,6 +39,12 @@ func TestStringToBytes32(t *testing.T) {
 			out:  "",
 			err:  fmt.Errorf("string is too long"),
 		},
+		{
+			name: "string containing null byte",
+			in:   "\x00CS:ATOM-USD",
+			out:  "",
+			err:  fmt.Errorf("string cannot contain null byte"),
+		},
 	}
 
 	for _, tc := range testcases {
