@@ -147,6 +147,7 @@ func (s *Submitter) submitPrice(pricesSubmission SignalPriceSubmission, keyID st
 
 	since := time.Now()
 	gasAdjustment := s.gasAdjustStart
+	var polledTxHash string
 	for i := uint64(0); i < s.broadcastMaxTry; i++ {
 		txResp, err := s.broadcastMsg(
 			key,
@@ -164,11 +165,13 @@ func (s *Submitter) submitPrice(pricesSubmission SignalPriceSubmission, keyID st
 			s.logger.Info("[Submitter] transaction is out of gas, retrying with increased gas adjustment")
 			gasAdjustment += s.gasAdjustStep
 			continue
-		} else if txResp.Code != 0 {
+		} else if txResp.Code != 0 && (!isTxInMempoolCache(txResp) || txResp.TxHash == polledTxHash) {
+			// a transaction that is already in the mempool is waited for once, to not hold the signal ids for too long
 			s.logger.Error("[Submitter] failed to broadcast with non zero code: %v", txResp.RawLog)
 			continue
 		}
 
+		polledTxHash = txResp.TxHash
 		finalizedTxResp, err := s.getTxResponse(txResp.TxHash)
 		if err != nil {
 			s.logger.Error("[Submitter] failed to get tx response: %v", err)
@@ -216,6 +219,12 @@ func (s *Submitter) pushMonitoringRecords(uuid, txHash string, signalIDs []strin
 	}
 
 	s.logger.Info("[Submitter] successfully pushed monitoring records to Bothan")
+}
+
+// isTxInMempoolCache returns true if the node already has the transaction, e.g. when the response of an earlier
+// broadcast of the same transaction was lost. The transaction can still be included in a block.
+func isTxInMempoolCache(res *sdk.TxResponse) bool {
+	return res.Codespace == sdkerrors.RootCodespace && res.Code == sdkerrors.ErrTxInMempoolCache.ABCICode()
 }
 
 func (s *Submitter) getAccountFromKey(key *keyring.Record) (client.Account, error) {
@@ -279,7 +288,7 @@ func (s *Submitter) broadcastMsg(
 	for range s.clients {
 		select {
 		case currentResult := <-resultsCh:
-			if currentResult.Code == 0 {
+			if currentResult.Code == 0 || isTxInMempoolCache(currentResult) {
 				return currentResult, nil
 			}
 
