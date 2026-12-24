@@ -78,6 +78,12 @@ func signAndBroadcast(
 	return res, nil
 }
 
+// isTxInMempoolCache returns true if the node already has the transaction, e.g. when the response of an earlier
+// broadcast of the same transaction was lost. The transaction can still be included in a block.
+func isTxInMempoolCache(res *sdk.TxResponse) bool {
+	return res.Codespace == sdkerrors.RootCodespace && res.Code == sdkerrors.ErrTxInMempoolCache.ABCICode()
+}
+
 func queryAccount(clientCtx client.Context, key *keyring.Record) (client.Account, error) {
 	accountRetriever := authtypes.AccountRetriever{}
 
@@ -158,11 +164,11 @@ func SubmitReport(c *Context, l *Logger, keyIndex int64, reports []ReportMsgWith
 					gasLimit,
 				)
 				continue
-			} else if txResp.Code != 0 {
+			} else if txResp.Code != 0 && !isTxInMempoolCache(txResp) {
 				l.Error(":exploding_head: Tx returned nonzero code %d with log: %s, tx hash: %s", c, txResp.Code, txResp.RawLog, txResp.TxHash)
 				continue
 			}
-			// Transaction passed CheckTx process and wait to include in block.
+			// Transaction passed CheckTx process (or the node already has it) and wait to include in block.
 			txHash = txResp.TxHash
 			break
 		}
