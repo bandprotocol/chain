@@ -3,6 +3,7 @@ package emitter
 import (
 	abci "github.com/cometbft/cometbft/abci/types"
 
+	liquidtypes "github.com/cosmos/gaia/v29/x/liquid/types"
 	transfertypes "github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
 	clienttypes "github.com/cosmos/ibc-go/v8/modules/core/02-client/types"
 	connectiontypes "github.com/cosmos/ibc-go/v8/modules/core/03-connection/types"
@@ -66,6 +67,8 @@ func (h *Hook) handleMsg(ctx sdk.Context, txHash []byte, msg sdk.Msg, events []a
 		h.handleMsgDelegate(ctx, msg, detail)
 	case *stakingtypes.MsgUndelegate:
 		h.handleMsgUndelegate(ctx, msg, evMap, detail)
+	case *stakingtypes.MsgCancelUnbondingDelegation:
+		h.handleMsgCancelUnbondingDelegation(ctx, msg, detail)
 	case *stakingtypes.MsgBeginRedelegate:
 		h.handleMsgBeginRedelegate(ctx, msg, evMap, detail)
 	case *banktypes.MsgSend:
@@ -148,6 +151,8 @@ func (h *Hook) handleMsg(ctx sdk.Context, txHash []byte, msg sdk.Msg, events []a
 		h.handleTunnelMsgCreateTunnel(ctx, txHash, msg, evMap)
 	case *tunneltypes.MsgUpdateSignalsAndInterval:
 		h.handleTunnelMsgUpdateSignalsAndInterval(ctx, evMap)
+	case *tunneltypes.MsgUpdateRoute:
+		h.emitSetTunnel(ctx, msg.TunnelID)
 	case *tunneltypes.MsgDepositToTunnel:
 		h.handleTunnelMsgDepositToTunnel(ctx, txHash, msg)
 	case *tunneltypes.MsgWithdrawFromTunnel:
@@ -158,6 +163,8 @@ func (h *Hook) handleMsg(ctx sdk.Context, txHash []byte, msg sdk.Msg, events []a
 		h.handleTSSEventCreateSigning(ctx, evMap)
 		h.handleTSSEventRequestSignature(ctx, evMap)
 		h.handleBandtssEventSigningRequestCreated(ctx, evMap)
+	case *liquidtypes.MsgWithdrawTokenizeShareRecordReward, *liquidtypes.MsgWithdrawAllTokenizeShareRecordReward:
+		h.handleLiquidMsgWithdrawReward(ctx, events)
 	default:
 		break
 	}
@@ -172,6 +179,10 @@ func (h *Hook) handleMsgEvent(ctx sdk.Context, txHash []byte, event abci.Event) 
 	switch event.Type {
 	case banktypes.EventTypeTransfer:
 		h.handleMsgEventTypeTransfer(evMap)
+	case liquidtypes.EventTypeTokenizeShares:
+		h.handleLiquidEventTokenizeShares(ctx, evMap)
+	case liquidtypes.EventTypeRedeemShares:
+		h.handleLiquidEventRedeemShares(ctx, evMap)
 	case restaketypes.EventTypeCreateVault:
 		h.handleRestakeEventCreateVault(ctx, evMap)
 	case restaketypes.EventTypeLockPower:
@@ -212,6 +223,12 @@ func (h *Hook) handleBeginBlockEndBlockEvent(
 		h.handleBandtssEventDeleteMember(ctx, evMap)
 	case bandtsstypes.EventTypeSigningRequestCreated:
 		h.handleBandtssEventSigningRequestCreated(ctx, evMap)
+	case oracletypes.EventTypeCreateDataSource:
+		h.handleEventCreateDataSource(ctx, evMap)
+	case oracletypes.EventTypeEditDataSource:
+		h.handleEventEditDataSource(ctx, evMap)
+	case oracletypes.EventTypeCreateOracleScript, oracletypes.EventTypeEditOracleScript:
+		h.handleEventSetOracleScript(ctx, event.Type, evMap)
 	case oracletypes.EventTypeResolve:
 		h.handleEventRequestExecute(ctx, evMap)
 	case slashingtypes.EventTypeSlash:

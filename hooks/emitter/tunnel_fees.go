@@ -45,11 +45,12 @@ func getTunnelSenderFeesMap(ctx sdk.Context, hook Hook, events []abci.Event) map
 				continue
 			}
 
-			tunnelModuleAcc := hook.accountKeeper.GetModuleAccount(ctx, tunneltypes.ModuleName)
+			// NOTE: do not use GetModuleAccount here, as it writes to the state if the account does not exist.
+			tunnelModuleAddr := hook.accountKeeper.GetModuleAddress(tunneltypes.ModuleName)
 
 			fees := senderFeesMap[sender]
 
-			if recipient == tunnelModuleAcc.GetAddress().String() {
+			if recipient == tunnelModuleAddr.String() {
 				fees.BaseFee = fees.BaseFee.Add(filteredAmount...)
 			} else {
 				fees.RouteFee = fees.RouteFee.Add(filteredAmount...)

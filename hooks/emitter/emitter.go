@@ -160,8 +160,7 @@ func (h *Hook) Write(key string, val common.JsDict) {
 func (h *Hook) FlushMessages() {
 	kafkaMsgs := make([]kafka.Message, len(h.msgs))
 	for idx, msg := range h.msgs {
-		res, _ := json.Marshal(msg.Value) // Error must always be nil.
-		kafkaMsgs[idx] = kafka.Message{Key: []byte(msg.Key), Value: res}
+		kafkaMsgs[idx] = kafka.Message{Key: []byte(msg.Key), Value: encodeMessage(msg)}
 	}
 	err := h.writer.WriteMessages(context.Background(), kafkaMsgs...)
 	if err != nil {

@@ -191,6 +191,33 @@ func (h *Hook) emitUnbondingDelegation(ctx sdk.Context, msg *types.MsgUndelegate
 	})
 }
 
+// handleMsgCancelUnbondingDelegation implements emitter handler for MsgCancelUnbondingDelegation
+func (h *Hook) handleMsgCancelUnbondingDelegation(
+	ctx sdk.Context, msg *types.MsgCancelUnbondingDelegation, detail common.JsDict,
+) {
+	valAddr, _ := sdk.ValAddressFromBech32(msg.ValidatorAddress)
+	delAddr, _ := sdk.AccAddressFromBech32(msg.DelegatorAddress)
+	val, _ := h.emitUpdateValidatorAndDelegation(ctx, valAddr, delAddr)
+	detail["moniker"] = val.Description.Moniker
+	detail["identity"] = val.Description.Identity
+
+	// the amount is what is left of the entry on the chain, which is zero if it is fully cancelled
+	update := common.JsDict{
+		"delegator_address": msg.DelegatorAddress,
+		"operator_address":  msg.ValidatorAddress,
+		"creation_height":   msg.CreationHeight,
+		"amount":            "0",
+	}
+	ubd, _ := h.stakingKeeper.GetUnbondingDelegation(ctx, delAddr, valAddr) // It has no entry if it is not found.
+	for _, entry := range ubd.Entries {
+		if entry.CreationHeight == msg.CreationHeight {
+			update["completion_time"] = entry.CompletionTime.UnixNano()
+			update["amount"] = entry.Balance.String()
+		}
+	}
+	h.Write("UPDATE_UNBONDING_DELEGATION", update)
+}
+
 // handleMsgBeginRedelegate implements emitter handler for MsgBeginRedelegate
 func (h *Hook) handleMsgBeginRedelegate(
 	ctx sdk.Context, msg *types.MsgBeginRedelegate, evMap common.EvMap, detail common.JsDict,
