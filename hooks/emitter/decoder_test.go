@@ -1300,6 +1300,18 @@ func (suite *DecoderTestSuite) TestDecodeTunnelMsgUpdateSignalsAndInterval() {
 	)
 }
 
+func (suite *DecoderTestSuite) TestDecodeTunnelMsgUpdateRoute() {
+	detail := make(common.JsDict)
+	msg, err := tunneltypes.NewMsgUpdateIBCRoute(1, "channel-1", CreatorAddress.String())
+	suite.NoError(err)
+
+	emitter.DecodeMsg(msg, detail)
+	suite.testCompareJson(
+		detail,
+		"{\"creator\":\"band1gdex2ct5daeqqqqqqqqqqqqqqqqqqqqq8vcand\",\"route\":{\"channel_id\":\"channel-1\"},\"route_type\":\"/band.tunnel.v1beta1.IBCRoute\",\"tunnel_id\":1}",
+	)
+}
+
 func (suite *DecoderTestSuite) TestDecodeTunnelMsgActivateTunnel() {
 	detail := make(common.JsDict)
 	msg := tunneltypes.NewMsgActivateTunnel(

@@ -174,6 +174,8 @@ func DecodeMsg(msg sdk.Msg, detail common.JsDict) {
 		DecodeTunnelMsgCreateTunnel(msg, detail)
 	case *tunneltypes.MsgUpdateSignalsAndInterval:
 		DecodeTunnelMsgUpdateSignalsAndInterval(msg, detail)
+	case *tunneltypes.MsgUpdateRoute:
+		DecodeTunnelMsgUpdateRoute(msg, detail)
 	case *tunneltypes.MsgActivateTunnel:
 		DecodeTunnelMsgActivateTunnel(msg, detail)
 	case *tunneltypes.MsgDeactivateTunnel:
@@ -841,6 +843,15 @@ func DecodeTunnelMsgUpdateSignalsAndInterval(msg *tunneltypes.MsgUpdateSignalsAn
 	detail["tunnel_id"] = msg.TunnelID
 	detail["signal_deviations"] = msg.GetSignalDeviations()
 	detail["interval"] = msg.Interval
+	detail["creator"] = msg.Creator
+}
+
+func DecodeTunnelMsgUpdateRoute(msg *tunneltypes.MsgUpdateRoute, detail common.JsDict) {
+	detail["tunnel_id"] = msg.TunnelID
+	if route := msg.GetRoute(); route != nil {
+		detail["route_type"] = route.TypeUrl
+		detail["route"] = route.GetCachedValue()
+	}
 	detail["creator"] = msg.Creator
 }
 

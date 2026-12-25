@@ -24,6 +24,7 @@ import (
 	bandtesting "github.com/bandprotocol/chain/v3/testing"
 	"github.com/bandprotocol/chain/v3/testing/testdata"
 	oracletypes "github.com/bandprotocol/chain/v3/x/oracle/types"
+	tunneltypes "github.com/bandprotocol/chain/v3/x/tunnel/types"
 )
 
 // EmitterTestSuite tests the messages that the emitter publishes, using the real modules of BandChain.
@@ -250,4 +251,24 @@ func (s *EmitterTestSuite) TestLiquidStaking() {
 	_, msgs = s.hook.HandleTestMsg(s.ctx, &exec, s.execute(&exec))
 	s.requireDelegations(msgs, s.delegator, record.GetModuleAddress())
 	s.Require().NotEmpty(find(msgs, "REMOVE_DELEGATION"))
+}
+
+func (s *EmitterTestSuite) TestUpdateTunnelRoute() {
+	creator := s.delegator.String()
+	route := &tunneltypes.RouterRoute{DestinationChainID: "1", DestinationContractAddress: "0x1", DestinationGasLimit: 1}
+	tunnel, err := tunneltypes.NewTunnel(1, 0, route, creator, nil, 60, sdk.NewCoins(), false, 1, creator)
+	s.Require().NoError(err)
+	s.app.TunnelKeeper.SetTunnel(s.ctx, tunnel)
+
+	newRoute := &tunneltypes.RouterRoute{
+		DestinationChainID: "1", DestinationContractAddress: "0x2", DestinationGasLimit: 2,
+	}
+	update, err := tunneltypes.NewMsgUpdateRoute(1, newRoute, creator)
+	s.Require().NoError(err)
+	detail, msgs := s.hook.HandleTestMsg(s.ctx, update, s.execute(update))
+	s.Require().Equal(newRoute, detail["route"])
+	tunnels := find(msgs, "SET_TUNNEL")
+	s.Require().Len(tunnels, 1)
+	s.Require().Equal(uint64(1), tunnels[0]["id"])
+	s.Require().Equal(newRoute, tunnels[0]["route"])
 }

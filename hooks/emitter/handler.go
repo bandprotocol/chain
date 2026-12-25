@@ -151,6 +151,8 @@ func (h *Hook) handleMsg(ctx sdk.Context, txHash []byte, msg sdk.Msg, events []a
 		h.handleTunnelMsgCreateTunnel(ctx, txHash, msg, evMap)
 	case *tunneltypes.MsgUpdateSignalsAndInterval:
 		h.handleTunnelMsgUpdateSignalsAndInterval(ctx, evMap)
+	case *tunneltypes.MsgUpdateRoute:
+		h.emitSetTunnel(ctx, msg.TunnelID)
 	case *tunneltypes.MsgDepositToTunnel:
 		h.handleTunnelMsgDepositToTunnel(ctx, txHash, msg)
 	case *tunneltypes.MsgWithdrawFromTunnel:
