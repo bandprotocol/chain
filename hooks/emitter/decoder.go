@@ -3,6 +3,7 @@ package emitter
 import (
 	"encoding/hex"
 
+	liquidtypes "github.com/cosmos/gaia/v29/x/liquid/types"
 	transfertypes "github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
 	clienttypes "github.com/cosmos/ibc-go/v8/modules/core/02-client/types"
 	connectiontypes "github.com/cosmos/ibc-go/v8/modules/core/03-connection/types"
@@ -183,6 +184,22 @@ func DecodeMsg(msg sdk.Msg, detail common.JsDict) {
 		DecodeTunnelMsgWithdrawFromTunnel(msg, detail)
 	case *tunneltypes.MsgUpdateParams:
 		DecodeTunnelMsgUpdateParams(msg, detail)
+	case *liquidtypes.MsgTokenizeShares:
+		DecodeLiquidMsgTokenizeShares(msg, detail)
+	case *liquidtypes.MsgRedeemTokensForShares:
+		DecodeLiquidMsgRedeemTokensForShares(msg, detail)
+	case *liquidtypes.MsgTransferTokenizeShareRecord:
+		DecodeLiquidMsgTransferTokenizeShareRecord(msg, detail)
+	case *liquidtypes.MsgDisableTokenizeShares:
+		DecodeLiquidMsgDisableTokenizeShares(msg, detail)
+	case *liquidtypes.MsgEnableTokenizeShares:
+		DecodeLiquidMsgEnableTokenizeShares(msg, detail)
+	case *liquidtypes.MsgWithdrawTokenizeShareRecordReward:
+		DecodeLiquidMsgWithdrawTokenizeShareRecordReward(msg, detail)
+	case *liquidtypes.MsgWithdrawAllTokenizeShareRecordReward:
+		DecodeLiquidMsgWithdrawAllTokenizeShareRecordReward(msg, detail)
+	case *liquidtypes.MsgUpdateParams:
+		DecodeLiquidMsgUpdateParams(msg, detail)
 	default:
 		break
 	}
@@ -848,4 +865,44 @@ func DecodeTunnelMsgWithdrawFromTunnel(msg *tunneltypes.MsgWithdrawFromTunnel, d
 func DecodeTunnelMsgUpdateParams(msg *tunneltypes.MsgUpdateParams, detail common.JsDict) {
 	detail["authority"] = msg.Authority
 	detail["params"] = msg.GetParams()
+}
+
+func DecodeLiquidMsgTokenizeShares(msg *liquidtypes.MsgTokenizeShares, detail common.JsDict) {
+	detail["delegator_address"] = msg.DelegatorAddress
+	detail["validator_address"] = msg.ValidatorAddress
+	detail["amount"] = msg.Amount
+	detail["tokenized_share_owner"] = msg.TokenizedShareOwner
+}
+
+func DecodeLiquidMsgRedeemTokensForShares(msg *liquidtypes.MsgRedeemTokensForShares, detail common.JsDict) {
+	detail["delegator_address"] = msg.DelegatorAddress
+	detail["amount"] = msg.Amount
+}
+
+func DecodeLiquidMsgTransferTokenizeShareRecord(msg *liquidtypes.MsgTransferTokenizeShareRecord, detail common.JsDict) {
+	detail["tokenize_share_record_id"] = msg.TokenizeShareRecordId
+	detail["sender"] = msg.Sender
+	detail["new_owner"] = msg.NewOwner
+}
+
+func DecodeLiquidMsgDisableTokenizeShares(msg *liquidtypes.MsgDisableTokenizeShares, detail common.JsDict) {
+	detail["delegator_address"] = msg.DelegatorAddress
+}
+
+func DecodeLiquidMsgEnableTokenizeShares(msg *liquidtypes.MsgEnableTokenizeShares, detail common.JsDict) {
+	detail["delegator_address"] = msg.DelegatorAddress
+}
+
+func DecodeLiquidMsgWithdrawTokenizeShareRecordReward(msg *liquidtypes.MsgWithdrawTokenizeShareRecordReward, detail common.JsDict) {
+	detail["owner_address"] = msg.OwnerAddress
+	detail["record_id"] = msg.RecordId
+}
+
+func DecodeLiquidMsgWithdrawAllTokenizeShareRecordReward(msg *liquidtypes.MsgWithdrawAllTokenizeShareRecordReward, detail common.JsDict) {
+	detail["owner_address"] = msg.OwnerAddress
+}
+
+func DecodeLiquidMsgUpdateParams(msg *liquidtypes.MsgUpdateParams, detail common.JsDict) {
+	detail["authority"] = msg.Authority
+	detail["params"] = msg.Params
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	liquidtypes "github.com/cosmos/gaia/v29/x/liquid/types"
 	clienttypes "github.com/cosmos/ibc-go/v8/modules/core/02-client/types"
 	connectiontypes "github.com/cosmos/ibc-go/v8/modules/core/03-connection/types"
 	channeltypes "github.com/cosmos/ibc-go/v8/modules/core/04-channel/types"
@@ -1372,6 +1373,56 @@ func (suite *DecoderTestSuite) TestDecodeTunnelMsgUpdateParams() {
 		detail,
 		"{\"authority\":\"band1g96hg6r0wf5hg7gqqqqqqqqqqqqqqqqq4rjgsx\",\"params\":{\"min_deposit\":[{\"denom\":\"uband\",\"amount\":\"500000000\"}],\"min_interval\":60,\"max_interval\":86400,\"min_deviation_bps\":50,\"max_deviation_bps\":10000,\"max_signals\":25,\"base_packet_fee\":[{\"denom\":\"uband\",\"amount\":\"100\"}],\"axelar_gmp_account\":\"axelar1dv4u5k73pzqrxlzujxg3qp8kvc3pje7jtdvu72npnt5zhq05ejcsn5qme5\"}}",
 	)
+}
+
+func (suite *DecoderTestSuite) TestDecodeLiquidMsgs() {
+	coin := sdk.NewInt64Coin("uband", 5)
+	delegator := DelegatorAddress.String()
+	owner := OwnerAddress.String()
+	params := liquidtypes.DefaultParams()
+
+	tests := []struct {
+		msg      sdk.Msg
+		expected common.JsDict
+	}{
+		{
+			&liquidtypes.MsgTokenizeShares{DelegatorAddress: delegator, ValidatorAddress: ValAddress.String(), Amount: coin, TokenizedShareOwner: owner},
+			common.JsDict{"delegator_address": delegator, "validator_address": ValAddress.String(), "amount": coin, "tokenized_share_owner": owner},
+		},
+		{
+			&liquidtypes.MsgRedeemTokensForShares{DelegatorAddress: delegator, Amount: coin},
+			common.JsDict{"delegator_address": delegator, "amount": coin},
+		},
+		{
+			&liquidtypes.MsgTransferTokenizeShareRecord{TokenizeShareRecordId: 1, Sender: owner, NewOwner: delegator},
+			common.JsDict{"tokenize_share_record_id": uint64(1), "sender": owner, "new_owner": delegator},
+		},
+		{
+			&liquidtypes.MsgDisableTokenizeShares{DelegatorAddress: delegator},
+			common.JsDict{"delegator_address": delegator},
+		},
+		{
+			&liquidtypes.MsgEnableTokenizeShares{DelegatorAddress: delegator},
+			common.JsDict{"delegator_address": delegator},
+		},
+		{
+			&liquidtypes.MsgWithdrawTokenizeShareRecordReward{OwnerAddress: owner, RecordId: 1},
+			common.JsDict{"owner_address": owner, "record_id": uint64(1)},
+		},
+		{
+			&liquidtypes.MsgWithdrawAllTokenizeShareRecordReward{OwnerAddress: owner},
+			common.JsDict{"owner_address": owner},
+		},
+		{
+			&liquidtypes.MsgUpdateParams{Authority: AuthorityAddress.String(), Params: params},
+			common.JsDict{"authority": AuthorityAddress.String(), "params": params},
+		},
+	}
+	for _, tc := range tests {
+		detail := make(common.JsDict)
+		emitter.DecodeMsg(tc.msg, detail)
+		suite.Require().Equal(tc.expected, detail, sdk.MsgTypeURL(tc.msg))
+	}
 }
 
 func TestDecoderTestSuite(t *testing.T) {

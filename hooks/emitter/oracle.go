@@ -16,6 +16,19 @@ func parseBytes(b []byte) []byte {
 	return b
 }
 
+func (h *Hook) emitNewDataSource(id types.DataSourceID, ds types.DataSource, txHash []byte) {
+	h.Write("NEW_DATA_SOURCE", common.JsDict{
+		"id":          id,
+		"name":        ds.Name,
+		"description": ds.Description,
+		"owner":       ds.Owner,
+		"executable":  h.oracleKeeper.GetFile(ds.Filename),
+		"fee":         ds.Fee.String(),
+		"treasury":    ds.Treasury,
+		"tx_hash":     txHash,
+	})
+}
+
 func (h *Hook) emitSetDataSource(id types.DataSourceID, ds types.DataSource, txHash []byte) {
 	h.Write("SET_DATA_SOURCE", common.JsDict{
 		"id":          id,
@@ -210,16 +223,7 @@ func (h *Hook) handleMsgCreateDataSource(
 ) {
 	id := types.DataSourceID(common.Atoi(evMap[types.EventTypeCreateDataSource+"."+types.AttributeKeyID][0]))
 	ds := h.oracleKeeper.MustGetDataSource(ctx, id)
-	h.Write("NEW_DATA_SOURCE", common.JsDict{
-		"id":          id,
-		"name":        ds.Name,
-		"description": ds.Description,
-		"owner":       ds.Owner,
-		"executable":  h.oracleKeeper.GetFile(ds.Filename),
-		"fee":         ds.Fee.String(),
-		"treasury":    ds.Treasury,
-		"tx_hash":     txHash,
-	})
+	h.emitNewDataSource(id, ds, txHash)
 	detail["id"] = id
 }
 
@@ -305,4 +309,22 @@ func (h *Hook) handleEventDeactivate(ctx sdk.Context, evMap common.EvMap) {
 	addr, _ := sdk.ValAddressFromBech32(evMap[types.EventTypeDeactivate+"."+types.AttributeKeyValidator][0])
 	h.emitUpdateValidatorStatus(ctx, addr)
 	h.emitHistoricalValidatorStatus(ctx, addr)
+}
+
+// handleEventCreateDataSource implements emitter handler for a data source created by a governance proposal.
+func (h *Hook) handleEventCreateDataSource(ctx sdk.Context, evMap common.EvMap) {
+	id := types.DataSourceID(common.Atoi(evMap[types.EventTypeCreateDataSource+"."+types.AttributeKeyID][0]))
+	h.emitNewDataSource(id, h.oracleKeeper.MustGetDataSource(ctx, id), nil)
+}
+
+// handleEventEditDataSource implements emitter handler for a data source edited by a governance proposal.
+func (h *Hook) handleEventEditDataSource(ctx sdk.Context, evMap common.EvMap) {
+	id := types.DataSourceID(common.Atoi(evMap[types.EventTypeEditDataSource+"."+types.AttributeKeyID][0]))
+	h.emitSetDataSource(id, h.oracleKeeper.MustGetDataSource(ctx, id), nil)
+}
+
+// handleEventSetOracleScript implements emitter handler for an oracle script created or edited by a governance proposal.
+func (h *Hook) handleEventSetOracleScript(ctx sdk.Context, eventType string, evMap common.EvMap) {
+	id := types.OracleScriptID(common.Atoi(evMap[eventType+"."+types.AttributeKeyID][0]))
+	h.emitSetOracleScript(id, h.oracleKeeper.MustGetOracleScript(ctx, id), nil)
 }
