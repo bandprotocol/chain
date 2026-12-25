@@ -15,6 +15,9 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	vestingtypes "github.com/cosmos/cosmos-sdk/x/auth/vesting/types"
+	distrtypes "github.com/cosmos/cosmos-sdk/x/distribution/types"
+	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
 
 	band "github.com/bandprotocol/chain/v3/app"
 	"github.com/bandprotocol/chain/v3/app/upgrades/v3_2"
@@ -98,6 +101,15 @@ func (s *LiquidTestSuite) slash(fraction math.LegacyDec) {
 	s.Require().NoError(err)
 }
 
+// allocateRewards gives staking rewards to the validator and moves to the next block.
+func (s *LiquidTestSuite) allocateRewards(amount int64) {
+	validator, err := s.app.StakingKeeper.GetValidator(s.ctx, s.validator)
+	s.Require().NoError(err)
+	rewards := sdk.NewDecCoins(sdk.NewInt64DecCoin("uband", amount))
+	s.Require().NoError(s.app.DistrKeeper.AllocateTokensToValidator(s.ctx, validator, rewards))
+	s.ctx = s.ctx.WithBlockHeight(s.ctx.BlockHeight() + 1)
+}
+
 func (s *LiquidTestSuite) TestTokenizeAndRedeem() {
 	s.requirePower(100_000_000)
 
@@ -161,6 +173,52 @@ func (s *LiquidTestSuite) TestTokenizeSoleDelegatorAfterSlash() {
 	delegation, err := s.app.StakingKeeper.GetDelegation(s.ctx, record.GetModuleAddress(), s.validator)
 	s.Require().NoError(err)
 	s.Require().InDelta(delegation.Shares.TruncateInt64(), shareToken.Amount.Int64(), 10)
+}
+
+// TestVestingAccountAtRecordAddress checks that locked coins of a vesting account, which exists at the address of a
+// record before the record is created, block neither the rewards nor the redemption of the record.
+func (s *LiquidTestSuite) TestVestingAccountAtRecordAddress() {
+	// an amount of uband above the stake of the record, and a denom that is never delegated
+	locked := sdk.NewCoins(sdk.NewInt64Coin("other", 10), sdk.NewInt64Coin("uband", 50_000_000))
+	rewards := sdk.NewCoins(sdk.NewInt64Coin("uband", 20_000_000))
+	creator := bandtesting.Alice.Address
+	s.Require().NoError(s.app.BankKeeper.MintCoins(s.ctx, minttypes.ModuleName, locked.Add(rewards...)))
+	s.Require().NoError(s.app.BankKeeper.SendCoinsFromModuleToAccount(s.ctx, minttypes.ModuleName, creator, locked))
+	s.Require().NoError(
+		s.app.BankKeeper.SendCoinsFromModuleToModule(s.ctx, minttypes.ModuleName, distrtypes.ModuleName, rewards),
+	)
+
+	recordAddr := types.TokenizeShareRecord{ModuleAccount: types.TokenizeShareModuleAccountPrefix + "1"}.GetModuleAddress()
+	msg := vestingtypes.NewMsgCreatePermanentLockedAccount(creator, recordAddr, locked)
+	_, err := s.app.MsgServiceRouter().Handler(msg)(s.ctx, msg)
+	s.Require().NoError(err)
+
+	shareToken, err := s.tokenize(40_000_000)
+	s.Require().NoError(err)
+	record, err := s.app.LiquidKeeper.GetTokenizeShareRecordByDenom(s.ctx, shareToken.Denom)
+	s.Require().NoError(err)
+	s.Require().Equal(recordAddr, record.GetModuleAddress())
+
+	s.allocateRewards(10_000_000)
+	before := s.app.BankKeeper.GetBalance(s.ctx, s.delegator, "uband")
+	_, err = s.msgServer.WithdrawTokenizeShareRecordReward(s.ctx, &types.MsgWithdrawTokenizeShareRecordReward{
+		OwnerAddress: s.delegator.String(),
+		RecordId:     record.Id,
+	})
+	s.Require().NoError(err)
+	s.Require().True(s.app.BankKeeper.GetBalance(s.ctx, s.delegator, "uband").Amount.GT(before.Amount))
+
+	s.allocateRewards(10_000_000)
+	_, err = s.msgServer.RedeemTokensForShares(s.ctx, &types.MsgRedeemTokensForShares{
+		DelegatorAddress: s.delegator.String(),
+		Amount:           shareToken,
+	})
+	s.Require().NoError(err)
+	s.requirePower(100_000_000)
+	s.Require().Empty(s.app.LiquidKeeper.GetAllTokenizeShareRecords(s.ctx))
+
+	// the coins that are still locked stay in the account
+	s.Require().Equal(int64(10), s.app.BankKeeper.GetBalance(s.ctx, recordAddr, "other").Amount.Int64())
 }
 
 func (s *LiquidTestSuite) TestSlash() {
