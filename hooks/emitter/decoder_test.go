@@ -492,6 +492,17 @@ func (suite *DecoderTestSuite) TestDecodeMsgUndelegate() {
 	)
 }
 
+func (suite *DecoderTestSuite) TestDecodeMsgCancelUnbondingDelegation() {
+	detail := make(common.JsDict)
+	msg := stakingtypes.NewMsgCancelUnbondingDelegation(DelegatorAddress.String(), ValAddress.String(), 10, Amount)
+
+	emitter.DecodeMsg(msg, detail)
+	suite.testCompareJson(
+		detail,
+		"{\"amount\":{\"denom\":\"uband\",\"amount\":\"1\"},\"creation_height\":10,\"delegator_address\":\"band1g3jkcet8v96x7usqqqqqqqqqqqqqqqqqus6d5g\",\"validator_address\":\"bandvaloper12eskc6tyv96x7usqqqqqqqqqqqqqqqqqw09xqg\"}",
+	)
+}
+
 func (suite *DecoderTestSuite) TestDecodeMsgBeginRedelegate() {
 	detail := make(common.JsDict)
 	msg := stakingtypes.NewMsgBeginRedelegate(

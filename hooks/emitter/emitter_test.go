@@ -183,7 +183,13 @@ func (s *EmitterTestSuite) TestCancelUnbondingDelegation() {
 	cancel := stakingtypes.NewMsgCancelUnbondingDelegation(
 		s.delegator.String(), s.validator.String(), s.ctx.BlockHeight(), sdk.NewInt64Coin("uband", 4_000_000),
 	)
-	_, msgs := s.hook.HandleTestMsg(s.ctx, cancel, s.execute(cancel))
+	detail, msgs := s.hook.HandleTestMsg(s.ctx, cancel, s.execute(cancel))
+	validator, err := s.app.StakingKeeper.GetValidator(s.ctx, s.validator)
+	s.Require().NoError(err)
+	s.Require().Equal(cancel.Amount, detail["amount"])
+	s.Require().Equal(cancel.CreationHeight, detail["creation_height"])
+	s.Require().Equal(validator.Description.Moniker, detail["moniker"])
+	s.Require().Equal(validator.Description.Identity, detail["identity"])
 	s.requireDelegations(msgs, s.delegator)
 	updates := find(msgs, "UPDATE_UNBONDING_DELEGATION")
 	s.Require().Len(updates, 1)

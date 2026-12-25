@@ -192,10 +192,14 @@ func (h *Hook) emitUnbondingDelegation(ctx sdk.Context, msg *types.MsgUndelegate
 }
 
 // handleMsgCancelUnbondingDelegation implements emitter handler for MsgCancelUnbondingDelegation
-func (h *Hook) handleMsgCancelUnbondingDelegation(ctx sdk.Context, msg *types.MsgCancelUnbondingDelegation) {
+func (h *Hook) handleMsgCancelUnbondingDelegation(
+	ctx sdk.Context, msg *types.MsgCancelUnbondingDelegation, detail common.JsDict,
+) {
 	valAddr, _ := sdk.ValAddressFromBech32(msg.ValidatorAddress)
 	delAddr, _ := sdk.AccAddressFromBech32(msg.DelegatorAddress)
-	h.emitUpdateValidatorAndDelegation(ctx, valAddr, delAddr)
+	val, _ := h.emitUpdateValidatorAndDelegation(ctx, valAddr, delAddr)
+	detail["moniker"] = val.Description.Moniker
+	detail["identity"] = val.Description.Identity
 
 	// the amount is what is left of the entry on the chain, which is zero if it is fully cancelled
 	update := common.JsDict{

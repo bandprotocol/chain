@@ -118,6 +118,8 @@ func DecodeMsg(msg sdk.Msg, detail common.JsDict) {
 		DecodeMsgDelegate(msg, detail)
 	case *stakingtypes.MsgUndelegate:
 		DecodeMsgUndelegate(msg, detail)
+	case *stakingtypes.MsgCancelUnbondingDelegation:
+		DecodeMsgCancelUnbondingDelegation(msg, detail)
 	case *stakingtypes.MsgBeginRedelegate:
 		DecodeMsgBeginRedelegate(msg, detail)
 	case *authz.MsgGrant:
@@ -495,6 +497,13 @@ func DecodeMsgUndelegate(msg *stakingtypes.MsgUndelegate, detail common.JsDict) 
 	detail["delegator_address"] = msg.DelegatorAddress
 	detail["validator_address"] = msg.ValidatorAddress
 	detail["amount"] = msg.Amount
+}
+
+func DecodeMsgCancelUnbondingDelegation(msg *stakingtypes.MsgCancelUnbondingDelegation, detail common.JsDict) {
+	detail["delegator_address"] = msg.DelegatorAddress
+	detail["validator_address"] = msg.ValidatorAddress
+	detail["amount"] = msg.Amount
+	detail["creation_height"] = msg.CreationHeight
 }
 
 func DecodeMsgBeginRedelegate(msg *stakingtypes.MsgBeginRedelegate, detail common.JsDict) {
