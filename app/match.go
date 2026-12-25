@@ -13,6 +13,11 @@ import (
 	tsstypes "github.com/bandprotocol/chain/v3/x/tss/types"
 )
 
+func isFreeTxWithoutGranter(tx sdk.Tx) bool {
+	feeTx, ok := tx.(sdk.FeeTx)
+	return ok && feeTx.GetFee().IsZero() && len(feeTx.FeeGranter()) == 0
+}
+
 // feedsSubmitSignalPriceTxMatchHandler is a function that returns the match function for the Feeds SubmitSignalPriceTx.
 func feedsSubmitSignalPriceTxMatchHandler(
 	cdc codec.Codec,
@@ -20,6 +25,9 @@ func feedsSubmitSignalPriceTxMatchHandler(
 	feedsMsgServer feedstypes.MsgServer,
 ) mempool.TxMatchFn {
 	return func(ctx sdk.Context, tx sdk.Tx) bool {
+		if !isFreeTxWithoutGranter(tx) {
+			return false
+		}
 		msgs := tx.GetMsgs()
 		if len(msgs) == 0 {
 			return false
@@ -43,6 +51,9 @@ func isValidMsgSubmitSignalPrices(
 ) bool {
 	switch msg := msg.(type) {
 	case *feedstypes.MsgSubmitSignalPrices:
+		if len(msg.SignalPrices) == 0 {
+			return false
+		}
 		return isSuccess(feedsMsgServer.SubmitSignalPrices(ctx, msg))
 	case *authz.MsgExec:
 		msgs, err := msg.GetMessages()
@@ -95,6 +106,9 @@ func tssTxMatchHandler(
 	tssMsgServer tsstypes.MsgServer,
 ) mempool.TxMatchFn {
 	return func(ctx sdk.Context, tx sdk.Tx) bool {
+		if !isFreeTxWithoutGranter(tx) {
+			return false
+		}
 		msgs := tx.GetMsgs()
 		if len(msgs) == 0 {
 			return false
@@ -127,6 +141,9 @@ func isValidTSSTxMsg(
 	case *tsstypes.MsgComplain:
 		return isSuccess(tssMsgServer.Complain(ctx, msg))
 	case *tsstypes.MsgSubmitDEs:
+		if len(msg.DEs) == 0 {
+			return false
+		}
 		acc, err := sdk.AccAddressFromBech32(msg.Sender)
 		if err != nil {
 			return false
@@ -192,6 +209,9 @@ func oracleReportTxMatchHandler(
 	oracleMsgServer oracletypes.MsgServer,
 ) mempool.TxMatchFn {
 	return func(ctx sdk.Context, tx sdk.Tx) bool {
+		if !isFreeTxWithoutGranter(tx) {
+			return false
+		}
 		msgs := tx.GetMsgs()
 		if len(msgs) == 0 {
 			return false

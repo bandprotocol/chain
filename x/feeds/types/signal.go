@@ -1,6 +1,38 @@
 package types
 
-import "math"
+import (
+	"math"
+	"strings"
+)
+
+// ValidateSignalID validates that a signal ID is non-empty, within the max length,
+// and contains no null bytes.
+func ValidateSignalID(signalID string) error {
+	// Check if the signal ID is empty
+	if signalID == "" {
+		return ErrInvalidSignal.Wrap(
+			"signal id cannot be empty",
+		)
+	}
+
+	// Check if the signal ID length exceeds the maximum allowed characters
+	signalIDLength := len(signalID)
+	if uint64(signalIDLength) > MaxSignalIDCharacters {
+		return ErrSignalIDTooLarge.Wrapf(
+			"maximum number of characters is %d but received %d characters",
+			MaxSignalIDCharacters, signalIDLength,
+		)
+	}
+
+	// Check if the signal ID contains null bytes
+	if strings.IndexByte(signalID, 0) >= 0 {
+		return ErrInvalidSignal.Wrap(
+			"signal id cannot contain null byte",
+		)
+	}
+
+	return nil
+}
 
 // NewSignal creates a new signal
 func NewSignal(id string, power int64) Signal {
@@ -11,26 +43,14 @@ func NewSignal(id string, power int64) Signal {
 }
 
 func (s *Signal) Validate() error {
-	// Check if the signal ID is empty
-	if s.ID == "" {
-		return ErrInvalidSignal.Wrap(
-			"signal id cannot be empty",
-		)
+	if err := ValidateSignalID(s.ID); err != nil {
+		return err
 	}
 
 	// Check if the signal power is positive
 	if s.Power <= 0 {
 		return ErrInvalidSignal.Wrap(
 			"signal power must be positive",
-		)
-	}
-
-	// Check if the signal ID length exceeds the maximum allowed characters
-	signalIDLength := len(s.ID)
-	if uint64(signalIDLength) > MaxSignalIDCharacters {
-		return ErrSignalIDTooLarge.Wrapf(
-			"maximum number of characters is %d but received %d characters",
-			MaxSignalIDCharacters, signalIDLength,
 		)
 	}
 

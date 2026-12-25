@@ -53,6 +53,7 @@ var (
 	ErrInvalidRequestID         = errorsmod.Register(ModuleName, 47, "invalid request id")
 	ErrInvalidOracleEncoder     = errorsmod.Register(ModuleName, 48, "invalid oracle encoder")
 	ErrCreateSigningPanic       = errorsmod.Register(ModuleName, 49, "panic in creating tss signing")
+	ErrInvalidTreasury          = errorsmod.Register(ModuleName, 50, "invalid treasury")
 	ErrReportNotFound           = errorsmod.Register(ModuleName, 101, "report not found")
 )
 

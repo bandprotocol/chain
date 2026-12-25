@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	comettypes "github.com/cometbft/cometbft/types"
 
 	"cosmossdk.io/log"
 	"cosmossdk.io/math"
@@ -227,7 +228,8 @@ func (s *LaneTestSuite) TestLaneFillProposalWithBytesLimit() {
 
 	// We expect tx1 and tx2 to be included in the proposal.
 	// Since the 30% of 1000 is 300, the bytes should be over the limit, so tx3 is yet to be considered.
-	s.Require().Equal(uint64(436), blockUsed.TxBytes())
+	// Each tx includes CometBFT's 3-byte proto framing overhead (217+3 + 219+3 = 442).
+	s.Require().Equal(uint64(442), blockUsed.TxBytes())
 
 	// The proposal should contain 2 transactions in Txs().
 	expectedIncludedTxs := s.getTxBytes(tx1, tx2)
@@ -237,8 +239,8 @@ func (s *LaneTestSuite) TestLaneFillProposalWithBytesLimit() {
 	// Call FillProposalBy with the remainder limit and iterator from the previous call.
 	blockUsed = lane.FillProposalByIterator(&proposal, iterator, proposal.GetRemainingBlockSpace())
 
-	// We expect tx1, tx2, tx3, tx4 to be included in the proposal.
-	s.Require().Equal(uint64(438), blockUsed.TxBytes())
+	// We expect tx1, tx2, tx3, tx4 to be included in the proposal (219+3 + 219+3 = 444).
+	s.Require().Equal(uint64(444), blockUsed.TxBytes())
 
 	// The proposal should contain 4 transactions in Txs().
 	expectedIncludedTxs = s.getTxBytes(tx1, tx2, tx3, tx4)
@@ -451,6 +453,34 @@ func (s *LaneTestSuite) TestLaneBlocked() {
 	s.Require().Equal(expectedIncludedTxs, proposal.txs)
 
 	s.Require().Equal(lane.mempool.Select(s.ctx, nil).Tx(), tx1)
+}
+
+func (s *LaneTestSuite) TestLaneFillProposalProtoSize() {
+	lane := NewLane(
+		log.NewNopLogger(),
+		s.encodingConfig.TxConfig.TxEncoder(),
+		"testLane",
+		func(sdk.Context, sdk.Tx) bool { return true },
+		math.LegacyMustNewDecFromStr("0.5"),
+		math.LegacyMustNewDecFromStr("1.0"),
+		sdkmempool.DefaultPriorityMempool(),
+		nil,
+	)
+
+	tx1 := s.createSimpleTx(s.accounts[0], 0, 0)
+	tx2 := s.createSimpleTx(s.accounts[1], 1, 0)
+	s.Require().NoError(lane.Insert(s.ctx, tx1))
+	s.Require().NoError(lane.Insert(s.ctx, tx2))
+
+	rawTxs := s.getTxBytes(tx1, tx2)
+	rawSum := uint64(len(rawTxs[0]) + len(rawTxs[1]))
+	proposal := NewProposal(log.NewTestLogger(s.T()), rawSum, 1000000000000)
+
+	_, iter := lane.FillProposal(s.ctx, &proposal)
+	lane.FillProposalByIterator(&proposal, iter, proposal.GetRemainingBlockSpace())
+
+	s.Require().NoError(comettypes.ToTxs(proposal.txs).Validate(int64(rawSum)))
+	s.Require().Equal(1, len(proposal.txs))
 }
 
 // -----------------------------------------------------------------------------

@@ -276,7 +276,9 @@ func (l *Lane) getTxInfo(tx sdk.Tx) (TxWithInfo, error) {
 		return TxWithInfo{}, fmt.Errorf("failed to cast transaction to gas tx")
 	}
 
-	blockSpace := NewBlockSpace(uint64(len(txBytes)), gasTx.GetGas())
+	// Include protobuf wire framing overhead in tx byte size.
+	txSize := uint64(comettypes.ComputeProtoSizeForTxs([]comettypes.Tx{txBytes}))
+	blockSpace := NewBlockSpace(txSize, gasTx.GetGas())
 
 	return TxWithInfo{
 		Hash:       strings.ToUpper(hex.EncodeToString(comettypes.Tx(txBytes).Hash())),

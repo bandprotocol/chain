@@ -41,13 +41,13 @@ func handleTransaction(c *Context, l *Logger, tx abci.TxResult) {
 		id, err := strconv.Atoi(idStr)
 		if err != nil {
 			l.Error(":cold_sweat: Failed to convert %s to integer with error: %s", c, idStr, err.Error())
-			return
+			continue
 		}
 
 		// If id is in pending requests list, then skip it.
 		if c.pendingRequests[types.RequestID(id)] {
 			l.Debug(":eyes: Request is in pending list, then skip")
-			return
+			continue
 		}
 
 		go handleRequest(c, l, types.RequestID(id))

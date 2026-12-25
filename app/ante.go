@@ -1,6 +1,8 @@
 package band
 
 import (
+	"time"
+
 	ibcante "github.com/cosmos/ibc-go/v8/modules/core/ante"
 	ibckeeper "github.com/cosmos/ibc-go/v8/modules/core/keeper"
 
@@ -91,6 +93,7 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 		ante.NewSetUpContextDecorator(), // outermost AnteDecorator. SetUpContext must be called first(),
 		ante.NewExtensionOptionsDecorator(options.ExtensionOptionChecker),
 		ante.NewValidateBasicDecorator(),
+		NewTimeoutTimestampDecorator(options.AccountKeeper),
 		ante.NewTxTimeoutHeightDecorator(),
 		ante.NewValidateMemoDecorator(options.AccountKeeper),
 		ante.NewConsumeGasForTxSizeDecorator(options.AccountKeeper),
@@ -157,4 +160,29 @@ func (ig IgnoreDecorator) AnteHandle(
 	}
 
 	return ig.decorator.AnteHandle(ctx, tx, simulate, next)
+}
+
+// TimeoutTimestampDecorator rejects transactions with timeout_timestamp set
+// unless unordered transactions are enabled and the transaction is unordered.
+type TimeoutTimestampDecorator struct {
+	ak ante.AccountKeeper
+}
+
+func NewTimeoutTimestampDecorator(ak ante.AccountKeeper) TimeoutTimestampDecorator {
+	return TimeoutTimestampDecorator{ak: ak}
+}
+
+func (d TimeoutTimestampDecorator) AnteHandle(
+	ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler,
+) (sdk.Context, error) {
+	if timeoutTx, ok := tx.(ante.TxWithTimeoutHeight); ok {
+		if ts := timeoutTx.GetTimeoutTimeStamp(); !ts.IsZero() && !ts.Equal(time.Unix(0, 0)) {
+			utx, ok := tx.(sdk.TxWithUnordered)
+			if !ok || !utx.GetUnordered() || !d.ak.UnorderedTransactionsEnabled() {
+				return ctx, sdkerrors.ErrNotSupported.Wrap("timeout_timestamp is not supported for ordered transactions")
+			}
+		}
+	}
+
+	return next(ctx, tx, simulate)
 }
