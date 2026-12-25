@@ -15,7 +15,6 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	"github.com/cosmos/cosmos-sdk/x/auth/vesting"
 	vestingtypes "github.com/cosmos/cosmos-sdk/x/auth/vesting/types"
 	distrtypes "github.com/cosmos/cosmos-sdk/x/distribution/types"
 	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
@@ -189,12 +188,9 @@ func (s *LiquidTestSuite) TestVestingAccountAtRecordAddress() {
 		s.app.BankKeeper.SendCoinsFromModuleToModule(s.ctx, minttypes.ModuleName, distrtypes.ModuleName, rewards),
 	)
 
-	// use the SDK msg server, as the one of the app does not allow this recipient
 	recordAddr := types.TokenizeShareRecord{ModuleAccount: types.TokenizeShareModuleAccountPrefix + "1"}.GetModuleAddress()
-	_, err := vesting.NewMsgServerImpl(s.app.AccountKeeper, s.app.BankKeeper).CreatePermanentLockedAccount(
-		s.ctx,
-		vestingtypes.NewMsgCreatePermanentLockedAccount(creator, recordAddr, locked),
-	)
+	msg := vestingtypes.NewMsgCreatePermanentLockedAccount(creator, recordAddr, locked)
+	_, err := s.app.MsgServiceRouter().Handler(msg)(s.ctx, msg)
 	s.Require().NoError(err)
 
 	shareToken, err := s.tokenize(40_000_000)
