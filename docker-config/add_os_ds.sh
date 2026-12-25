@@ -31,6 +31,6 @@ bandd add-oracle-script \
     "Cryptocurrency Price in USD" \
     "Oracle script that queries the average cryptocurrency price using current price data from CoinGecko, CryptoCompare, and Binance" \
     "{symbol:string,multiplier:u64}/{px:u64}" \
-    "https://ipfs.io/ipfs/QmQqxHLszpbCy8Hk2ame3pPAxUUAyStBrVdGdDgrfAngAv" \
+    "https://ipfs.filebase.io/ipfs/QmQqxHLszpbCy8Hk2ame3pPAxUUAyStBrVdGdDgrfAngAv" \
     band1m5lq9u533qaya4q3nfyl6ulzqkpkhge9q8tpzs \
     $DIR/res/crypto_price.wasm

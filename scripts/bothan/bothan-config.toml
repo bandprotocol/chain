@@ -7,7 +7,7 @@ core_log_level = "error"
 source_log_level = "error"
 
 [ipfs]
-endpoint = "https://ipfs.io"
+endpoint = "https://ipfs.filebase.io"
 authentication = "None"
 
 [store]
