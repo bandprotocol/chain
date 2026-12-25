@@ -37,6 +37,7 @@ from .db import (
     incoming_packets,
     outgoing_packets,
     counterparty_chains,
+    tracking,
     connections,
     channels,
     relayer_tx_stat_days,
@@ -421,6 +422,22 @@ class Handler(object):
         del msg["operator_address"]
         self.conn.execute(insert(unbonding_delegations).values(**msg))
 
+    def handle_update_unbonding_delegation(self, msg):
+        msg["delegator_id"] = self.get_account_id(msg["delegator_address"])
+        del msg["delegator_address"]
+        msg["validator_id"] = self.get_validator_id(msg["operator_address"])
+        del msg["operator_address"]
+        # unbondings in the same block have separate rows but are a single entry on the chain
+        removed = self.conn.execute(
+            unbonding_delegations.delete().where(
+                (unbonding_delegations.c.delegator_id == msg["delegator_id"])
+                & (unbonding_delegations.c.validator_id == msg["validator_id"])
+                & (unbonding_delegations.c.creation_height == msg["creation_height"])
+            )
+        )
+        if removed.rowcount > 0 and msg["amount"] != "0":
+            self.conn.execute(insert(unbonding_delegations).values(**msg))
+
     def handle_remove_unbonding(self, msg):
         self.conn.execute(
             unbonding_delegations.delete().where(
@@ -691,6 +708,23 @@ class Handler(object):
         )
 
     def handle_set_channel(self, msg):
+        # the chain has a built-in connection to itself, which is never created by a message
+        if msg["connection_id"] == "connection-localhost":
+            chain_id = self.conn.execute(select([tracking.c.chain_id])).scalar()
+            self.conn.execute(
+                insert(counterparty_chains).values(chain_id=chain_id).on_conflict_do_nothing()
+            )
+            self.conn.execute(
+                insert(connections)
+                .values(
+                    counterparty_chain_id=chain_id,
+                    counterparty_connection_id="connection-localhost",
+                    client_id="09-localhost",
+                    counterparty_client_id="09-localhost",
+                    connection_id="connection-localhost",
+                )
+                .on_conflict_do_nothing()
+            )
         self.conn.execute(
             insert(channels)
             .values(**msg)

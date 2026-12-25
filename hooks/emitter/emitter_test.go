@@ -16,6 +16,7 @@ import (
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/cosmos/cosmos-sdk/x/authz"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	band "github.com/bandprotocol/chain/v3/app"
 	"github.com/bandprotocol/chain/v3/hooks/common"
@@ -169,6 +170,33 @@ func (s *EmitterTestSuite) TestOracleChangesByGovernance() {
 	)))
 	s.Require().Len(find(msgs, "SET_ORACLE_SCRIPT"), 1)
 	s.Require().Equal("os2", find(msgs, "SET_ORACLE_SCRIPT")[0]["name"])
+}
+
+func (s *EmitterTestSuite) TestCancelUnbondingDelegation() {
+	s.ctx = s.ctx.WithBlockHeight(10)
+	undelegate := stakingtypes.NewMsgUndelegate(
+		s.delegator.String(), s.validator.String(), sdk.NewInt64Coin("uband", 10_000_000),
+	)
+	s.execute(undelegate)
+
+	// cancel a part of the unbonding, then the rest of it
+	cancel := stakingtypes.NewMsgCancelUnbondingDelegation(
+		s.delegator.String(), s.validator.String(), s.ctx.BlockHeight(), sdk.NewInt64Coin("uband", 4_000_000),
+	)
+	_, msgs := s.hook.HandleTestMsg(s.ctx, cancel, s.execute(cancel))
+	s.requireDelegations(msgs, s.delegator)
+	updates := find(msgs, "UPDATE_UNBONDING_DELEGATION")
+	s.Require().Len(updates, 1)
+	s.Require().Equal("6000000", updates[0]["amount"])
+	s.Require().Equal(s.ctx.BlockHeight(), updates[0]["creation_height"])
+	s.Require().NotNil(updates[0]["completion_time"])
+
+	cancel.Amount = sdk.NewInt64Coin("uband", 6_000_000)
+	_, msgs = s.hook.HandleTestMsg(s.ctx, cancel, s.execute(cancel))
+	s.requireDelegations(msgs, s.delegator)
+	updates = find(msgs, "UPDATE_UNBONDING_DELEGATION")
+	s.Require().Len(updates, 1)
+	s.Require().Equal("0", updates[0]["amount"])
 }
 
 func (s *EmitterTestSuite) TestLiquidStaking() {

@@ -27,3 +27,8 @@ func (h *Hook) HandleTestEndBlockEvents(ctx sdk.Context, events []abci.Event) []
 	}
 	return h.msgs
 }
+
+// EncodeTestMessage encodes the value of the message to publish.
+func EncodeTestMessage(msg common.Message) []byte {
+	return encodeMessage(msg)
+}

@@ -67,6 +67,8 @@ func (h *Hook) handleMsg(ctx sdk.Context, txHash []byte, msg sdk.Msg, events []a
 		h.handleMsgDelegate(ctx, msg, detail)
 	case *stakingtypes.MsgUndelegate:
 		h.handleMsgUndelegate(ctx, msg, evMap, detail)
+	case *stakingtypes.MsgCancelUnbondingDelegation:
+		h.handleMsgCancelUnbondingDelegation(ctx, msg)
 	case *stakingtypes.MsgBeginRedelegate:
 		h.handleMsgBeginRedelegate(ctx, msg, evMap, detail)
 	case *banktypes.MsgSend:

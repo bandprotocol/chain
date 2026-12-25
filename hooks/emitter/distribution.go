@@ -54,7 +54,7 @@ func (h *Hook) handleMsgWithdrawDelegatorReward(
 	withdrawAddr, _ := h.distrKeeper.GetDelegatorWithdrawAddr(ctx, delAddr)
 	h.AddAccountsInTx(withdrawAddr.String())
 	h.emitUpdateValidatorReward(ctx, valAddr)
-	h.emitDelegationAfterWithdrawReward(ctx, valAddr, withdrawAddr)
+	h.emitDelegationAfterWithdrawReward(ctx, valAddr, delAddr)
 	val, _ := h.stakingKeeper.GetValidator(ctx, valAddr)
 	detail["moniker"] = val.Description.Moniker
 	detail["identity"] = val.Description.Identity
