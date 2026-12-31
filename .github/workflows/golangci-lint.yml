@@ -10,7 +10,7 @@ jobs:
         with:
           go-version: 1.26.12
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           version: v2.15.0
           args: --timeout=10m0s
